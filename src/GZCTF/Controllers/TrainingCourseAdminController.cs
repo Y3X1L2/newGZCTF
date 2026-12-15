@@ -465,14 +465,16 @@ public class TrainingCourseAdminController(
         if (course is null)
             return NotFound();
 
-        return Ok(TrainingCourseModel.FromCourse(
+        var model = TrainingCourseModel.FromCourse(
             course,
             canLearn: true,
             canEdit: true,
             canManageTeachers: await CanManageTeachers(actor, course, token),
             canManageEnrollments: true,
             canDelete: CanDeleteCourse(actor, course),
-            includeDetail: true));
+            includeDetail: true);
+        await TrainingCourseDetailQuery.PopulateChaptersAsync(context, course, model, learnerId: null, token);
+        return Ok(model);
     }
 
     [HttpPost]
