@@ -64,19 +64,20 @@ public static class HandlerExtension
 
         public void UseIndexAsync()
         {
-            // A missing API endpoint must never resolve to the SPA, even without a Web build.
-            app.MapFallback("/api/{**path}", context => ExternalApiProblemDetails.WriteAsync(
-                context,
-                StatusCodes.Status404NotFound,
-                "endpoint_not_found",
-                "The API endpoint was not found."));
-
             var index = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
 
             if (!index.Exists || index.PhysicalPath is null)
             {
                 app.MapFallback(context =>
                 {
+                    if (context.Request.Path.StartsWithSegments(
+                            "/api", StringComparison.OrdinalIgnoreCase))
+                        return ExternalApiProblemDetails.WriteAsync(
+                            context,
+                            StatusCodes.Status404NotFound,
+                            "endpoint_not_found",
+                            "The API endpoint was not found.");
+
                     context.Response.StatusCode = StatusCodes.Status404NotFound;
                     context.Response.ContentType = MediaTypeNames.Text.Html;
                     return Task.CompletedTask;
@@ -187,6 +188,20 @@ public static class HandlerExtension
         IOptionsSnapshot<GlobalConfig> globalConfig,
         CancellationToken token = default)
     {
+        if (context.Request.Path.StartsWithSegments(
+                "/api", StringComparison.OrdinalIgnoreCase))
+        {
+            var problem = ExternalApiProblemDetails.Create(
+                context,
+                StatusCodes.Status404NotFound,
+                "endpoint_not_found",
+                "The API endpoint was not found.");
+            return Results.Json(
+                problem,
+                statusCode: StatusCodes.Status404NotFound,
+                contentType: "application/problem+json");
+        }
+
         if (context.Request.Method != HttpMethods.Get && context.Request.Method != HttpMethods.Head)
             return Results.StatusCode(StatusCodes.Status405MethodNotAllowed);
 
