@@ -2,7 +2,8 @@ param(
     [string]$Configuration = "Release",
     [string]$ReleaseId = "phase9-$(Get-Date -Format 'yyyyMMdd-HHmmss')",
     [string]$OutputRoot = "artifacts/releases",
-    [switch]$SkipPublish
+    [switch]$SkipPublish,
+    [string]$FrontendArtifactDir
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,6 +12,17 @@ $releaseRoot = Join-Path $repoRoot (Join-Path $OutputRoot $ReleaseId)
 $publishRoot = Join-Path $releaseRoot "publish"
 $archivePath = Join-Path $releaseRoot "$ReleaseId.tar.gz"
 $manifestPath = Join-Path $releaseRoot "release-manifest.json"
+
+$frontendArgs = @()
+if ($FrontendArtifactDir) {
+    if ($SkipPublish) { throw "FrontendArtifactDir requires publishing." }
+    $webRoot = (Resolve-Path -LiteralPath $FrontendArtifactDir).Path
+    $web = Get-Content -LiteralPath (Join-Path $webRoot "frontend-manifest.json") -Raw | ConvertFrom-Json
+    if ($web.gitSha -notmatch '^[0-9a-f]{40}$' -or $web.entry -ne 'index.html' -or !$web.files.Count) {
+        throw "Expected a versioned frontend build with an index.html entry."
+    }
+    $frontendArgs = @("-p:FrontendBuildMode=Artifact", "-p:FrontendArtifactDir=$webRoot/")
+}
 
 if (Test-Path $releaseRoot) {
     throw "Release directory already exists: $releaseRoot"
@@ -22,7 +34,7 @@ if (-not $SkipPublish) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed with exit code $LASTEXITCODE" }
     & dotnet publish (Join-Path $repoRoot "src/GZCTF/GZCTF.csproj") `
         -c $Configuration --no-restore -r linux-x64 --self-contained false `
-        -p:DebugType=None -p:DebugSymbols=false `
+        -p:DebugType=None -p:DebugSymbols=false @frontendArgs `
         -o $publishRoot
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
@@ -62,6 +74,20 @@ $files = Get-ChildItem $publishRoot -Recurse -File -Force | Sort-Object FullName
         sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
+if ($FrontendArtifactDir) {
+    $publishedWeb = @{}
+    foreach ($file in $files) {
+        if ($file.path.StartsWith("wwwroot/")) { $publishedWeb[$file.path.Substring(8)] = $file.sha256 }
+    }
+    foreach ($file in $web.files) {
+        if ($publishedWeb[$file.path] -ne $file.sha256) { throw "Frontend mismatch: $($file.path)" }
+    }
+    if (!$publishedWeb.ContainsKey("index.html") -or !$publishedWeb.ContainsKey("frontend-manifest.json") -or
+        $publishedWeb.Keys.Where({ $_.StartsWith("static/") }).Count -ne
+        $web.files.Where({ $_.path.StartsWith("static/") }).Count) {
+        throw "Published Web root does not match the selected frontend."
+    }
+}
 $manifest = [ordered]@{
     schemaVersion = 1
     releaseId = $ReleaseId
@@ -69,6 +95,7 @@ $manifest = [ordered]@{
     createdAt = [DateTimeOffset]::UtcNow.ToString("O")
     files = @($files)
 }
+if ($FrontendArtifactDir) { $manifest.frontendGitCommit = $web.gitSha }
 $manifestJson = $manifest | ConvertTo-Json -Depth 6
 [IO.File]::WriteAllText($manifestPath, $manifestJson, [Text.UTF8Encoding]::new($false))
 Copy-Item $manifestPath (Join-Path $publishRoot "release-manifest.json")

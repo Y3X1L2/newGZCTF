@@ -13,6 +13,7 @@
 | 课程数据、资源或进度关联错误 | [Training.cs](../../../src/GZCTF/Models/Data/Training.cs) | Course、Chapter、Enrollment、Challenge、Progress、TheoryPaper/Sheet |
 
 课程管理包含发布、归档、回到草稿、教师与学员管理、章节、资源、实验和课后卷。
+管理详情与学习详情共用章节实验和测验摘要查询。教师编辑章节从管理详情读取，学员章节 GET 会记录学习进度。更新已有本地视频或资料时，同类型且不传新文件标识会保留原文件，改用外链或取消视频会解除原关联。
 不要把教师全局角色与某课程的 Owner/Teacher 关系混为一项权限。
 `StudentLearningDetail` 和 `LearningSummaries` 是教师读取学习事实的入口，不能由页面编造统计。
 
@@ -22,6 +23,8 @@
 把章节绑定到 `ExerciseChallenge`。
 `ExerciseChallenge.TrainingCourseId != null` 表示课程拥有的隔离题目。
 从公共来源导入课程时创建快照，后续课程与公共题修改互不覆盖。
+
+仅调整已有课程实操题所属章节时使用 `PUT /api/admin/training/courses/{courseId}/challenges/{exerciseChallengeId}/chapter`。请求同时传 `previousChapterId` 和 `chapterId`，空值分别表示原先未绑定和解除指定关联。成功返回 204，原绑定已变化返回 409，客户端刷新后再操作。该操作保留其他章节关联和题目配置。
 
 管理端 `AddChallenge` / `RemoveChallenge` 与学员端 `GetOrCreateCourseInstance`
 共同检查课程、章节和题目归属；只拿到题目 ID 不能操作他人课程。

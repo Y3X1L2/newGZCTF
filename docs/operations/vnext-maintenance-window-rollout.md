@@ -43,6 +43,16 @@ dotnet test src/GZCTF.Test/GZCTF.Test.csproj -c Release
 
 发布物使用完整 SHA 命名，并放入新的 release 目录。禁止原地覆盖当前运行目录，禁止使用仓库中的历史一键部署脚本。
 
+### 新版 Web 随主站发布
+
+新版 Web 在自己的检出目录执行 `pnpm build`。将该次构建的 `build` 目录传给主站打包脚本。下例假设两个检出目录同级，实际路径可调整。
+
+```powershell
+./scripts/deployment/build-gzctf-release.ps1 -ReleaseId "$(git rev-parse HEAD)" -FrontendArtifactDir ../webserver-vnext-redesign/build
+```
+
+传入目录后使用 `FrontendBuildMode=Artifact`，ASP.NET Core 从 `wwwroot` 托管这一份前端，沿用主站现有域名、API、附件和实时连接。无需额外运行 Node 服务。脚本核对前端文件摘要，并将前端提交记为 `frontendGitCommit`。省略参数仍会构建仓内 ClientApp，不用于这次新版发布。回退时整体切回上一个主站 release。
+
 ## 4. 数据库迁移
 
 1. 发布前记录当前迁移头。
