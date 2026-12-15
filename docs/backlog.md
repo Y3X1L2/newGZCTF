@@ -1,6 +1,6 @@
 # 后续事项
 
-维护日期：2026-11-11。这里保存尚未闭环或需要重核的事项，不把历史计划中的所有条目自动继承为待办。接手时核对最新主线与现场，并在任务记录中声明负责人、范围和验收方法；关闭后保留证据链接，删除旧的待办描述。
+维护日期：2026-12-16。这里保存尚未闭环或需要重核的事项，不把历史计划中的所有条目自动继承为待办。接手时核对最新主线与现场，并在任务记录中声明负责人、范围和验收方法；关闭后保留证据链接，删除旧的待办描述。
 
 | 编号 | 事项与当前边界 | 接手时的验收 / 证据 |
 | --- | --- | --- |
@@ -12,6 +12,7 @@
 | RUN-03 | `guest_network_control_failed` 等诊断缺少精确资产 / 异常分类；10-16镜像未就绪仍归为 `operation.unclassified_failure`；Main 重启后调度旗标恢复原因未独立核实 | [第二批发布](records/2026-10-09-image-lifecycle-second-rollout.md)、[删除发布](records/2026-10-10-teamlab-delete-rollout.md)、[日志现场](records/2026-10-16-logs-browser-acceptance.md)；结构化诊断与维护围栏回归 |
 | DATA-01 | 两条 Theory migration 来源尚未恢复；RemoveDestroyedTeamLabUdpMappings 缺元数据。源码仍存在该缺口，旧 134/132 计数已过时 | [迁移交接](records/2026-09-02-migration-drift-reconciliation.md)；新鲜备份上核 discoverable migrations / 历史差异，验证前向升级和恢复，禁止伪造历史 |
 | DATA-02 | 9 月曾有指标 DbUpdateConcurrencyException；没有找到根因已闭环证据。当前指标端口仍 Degraded，但本轮未读取健康详情，不能断言同一根因 | [历史审计](records/2026-09-07-pr9-review-merge.md)；定位最新健康项、失败批次重试与并发回归 |
+| DATA-03 | 即时激活的自注册学员记录中，`RegisterTimeUtc` 为 Unix 纪元。清理临时账号后仍有 481 条既有记录为该值 | [上线验证](records/2026-12-16-vnext-single-release.md#线上验收)。分别验证即时激活与邮件确认路径，历史数据仅按可信证据校正 |
 | OPS-01 | 发布脚本已支持只上传校验、SSH key 与免密 sudo；完整更新/回退入口、实际 release 路径和 main-only 激活、CI 完整制品及变更分类仍待收口，无停机更新尚未验证 | [发布流程方案](operations/release-workflow-improvement.md)；沿现有脚本完成单入口，验迁移失败、旧应用兼容回退、后台任务与旧前端资源，按阶段记录耗时 |
 | OPS-02 | 开源运维监控试点尚未部署；本轮历史查询复用既有分钟指标，独立 Prometheus/Grafana、主机探针和告警方案已完成审计 | [复用审计](records/2026-11-09-open-source-reuse-audit.md)；先在测试环境验证采集、保留、缺样、告警触发恢复及权限，不替换业务队列 |
 | SEC-02 | 11-09 NuGet restore 对现有 ImageSharp、MessagePack、System.Security.Cryptography.Pkcs / Xml 等报告漏洞告警，尚未完成传递依赖可达性与升级验证 | [本轮审计](records/2026-11-09-open-source-reuse-audit.md)；锁定公告、调用路径和修复版本，独立升级并回归，不能仅消除告警就关闭 |

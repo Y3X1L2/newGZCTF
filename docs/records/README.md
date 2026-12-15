@@ -4,8 +4,8 @@
 
 | 用途 | 记录 |
 | --- | --- |
-| 新版 Web 单站打包与课程管理修复 | [2026-12-16 本地联调](2026-12-16-vnext-single-release.md) |
-| 最新主站后端发布：培训章节完成与课程详情 | [2026-11-25 培训发布、备份和浏览器验收](2026-11-25-training-course-progress.md) |
+| 新版 Web 单站打包与课程管理修复 | [2026-12-16 本地联调、单站上线与回退](2026-12-16-vnext-single-release.md) |
+| 前次主站后端发布：培训章节完成与课程详情 | [2026-11-25 培训发布、备份和浏览器验收](2026-11-25-training-course-progress.md) |
 | 子节点 Agent 发布：Docker 同节点并发启动 | [端口冲突、发布与逐台验收](2026-11-14-docker-host-port.md) |
 | 主站前端发布：组网页面布局与交互 | [2026-11-11 布局发布、验收、备份和回退](2026-11-11-teamlab-page-layout.md) |
 | 已合入：TeamLab 接入 Netlab | [调用链、权限和工作区](2026-11-10-netlab-integration.md)，[PR #42](https://github.com/Y3X1L2/newGZCTF/pull/42) |
