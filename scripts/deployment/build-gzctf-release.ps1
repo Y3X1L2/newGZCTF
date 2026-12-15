@@ -8,6 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+$sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
 $releaseRoot = Join-Path $repoRoot (Join-Path $OutputRoot $ReleaseId)
 $publishRoot = Join-Path $releaseRoot "publish"
 $archivePath = Join-Path $releaseRoot "$ReleaseId.tar.gz"
@@ -88,10 +89,13 @@ if ($FrontendArtifactDir) {
         throw "Published Web root does not match the selected frontend."
     }
 }
+if ((& git -C $repoRoot rev-parse HEAD).Trim() -ne $sourceCommit) {
+    throw "The source revision changed during packaging. Rebuild from a single commit."
+}
 $manifest = [ordered]@{
     schemaVersion = 1
     releaseId = $ReleaseId
-    gitCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
+    gitCommit = $sourceCommit
     createdAt = [DateTimeOffset]::UtcNow.ToString("O")
     files = @($files)
 }
