@@ -116,9 +116,9 @@ public class TrainingCourseAdminController(
         return await CanEditCourse(actor, courseId, token) ? course : null;
     }
 
-    private async Task<LocalFile?> ResolveFile(string? hash, CancellationToken token) =>
+    private async Task<LocalFile?> ResolveFile(string? hash, CancellationToken token, LocalFile? current = null) =>
         string.IsNullOrWhiteSpace(hash)
-            ? null
+            ? current
             : await context.Files.SingleOrDefaultAsync(f => f.Hash == hash.Trim(), token);
 
     private async Task<Attachment?> ResolveAttachment(
@@ -1095,8 +1095,10 @@ public class TrainingCourseAdminController(
         if (!await CanEditCourse(actor, courseId, token))
             return NotFound();
 
-        var file = await ResolveFile(model.VideoFileHash, token);
-        if (!string.IsNullOrWhiteSpace(model.VideoFileHash) && file is null)
+        var file = model.VideoProvider == TrainingCourseVideoProvider.LocalFile
+            ? await ResolveFile(model.VideoFileHash, token)
+            : null;
+        if (model.VideoProvider == TrainingCourseVideoProvider.LocalFile && file is null)
             return BadRequest(new RequestResponse("视频文件不存在。"));
         if (model.ParentId.HasValue &&
             !await context.TrainingCourseChapters.AnyAsync(c => c.Id == model.ParentId.Value && c.CourseId == courseId, token))
@@ -1128,6 +1130,7 @@ public class TrainingCourseAdminController(
             return NotFound();
 
         var chapter = await context.TrainingCourseChapters
+            .Include(c => c.VideoFile)
             .SingleOrDefaultAsync(c => c.Id == chapterId && c.CourseId == courseId, token);
         if (chapter is null)
             return NotFound();
@@ -1137,8 +1140,11 @@ public class TrainingCourseAdminController(
             !await context.TrainingCourseChapters.AnyAsync(c => c.Id == model.ParentId.Value && c.CourseId == courseId, token))
             return BadRequest(new RequestResponse("父级章节不存在。"));
 
-        var file = await ResolveFile(model.VideoFileHash, token);
-        if (!string.IsNullOrWhiteSpace(model.VideoFileHash) && file is null)
+        var file = model.VideoProvider == TrainingCourseVideoProvider.LocalFile
+            ? await ResolveFile(model.VideoFileHash, token,
+                chapter.VideoProvider == TrainingCourseVideoProvider.LocalFile ? chapter.VideoFile : null)
+            : null;
+        if (model.VideoProvider == TrainingCourseVideoProvider.LocalFile && file is null)
             return BadRequest(new RequestResponse("视频文件不存在。"));
 
         FillChapter(chapter, model, file, actor);
@@ -1253,7 +1259,9 @@ public class TrainingCourseAdminController(
         if (!await CanEditCourse(actor, courseId, token))
             return NotFound();
 
-        var file = await ResolveFile(model.LocalFileHash, token);
+        var file = model.Type == TrainingCourseResourceType.File
+            ? await ResolveFile(model.LocalFileHash, token)
+            : null;
         if (model.Type == TrainingCourseResourceType.File && file is null)
             return BadRequest(new RequestResponse("本地资源文件不存在。"));
         if (model.Type != TrainingCourseResourceType.File && string.IsNullOrWhiteSpace(model.ExternalUrl))
@@ -1285,11 +1293,15 @@ public class TrainingCourseAdminController(
             return NotFound();
 
         var resource = await context.TrainingCourseResources
+            .Include(r => r.LocalFile)
             .SingleOrDefaultAsync(r => r.Id == resourceId && r.CourseId == courseId, token);
         if (resource is null)
             return NotFound();
 
-        var file = await ResolveFile(model.LocalFileHash, token);
+        var file = model.Type == TrainingCourseResourceType.File
+            ? await ResolveFile(model.LocalFileHash, token,
+                resource.Type == TrainingCourseResourceType.File ? resource.LocalFile : null)
+            : null;
         if (model.Type == TrainingCourseResourceType.File && file is null)
             return BadRequest(new RequestResponse("本地资源文件不存在。"));
         if (model.Type != TrainingCourseResourceType.File && string.IsNullOrWhiteSpace(model.ExternalUrl))
