@@ -182,6 +182,12 @@ public class TrainingCourseChallengeEditModel
     public string? AttachmentRemoteUrl { get; set; }
 }
 
+public sealed class TrainingChapterBindingModel
+{
+    public required int? PreviousChapterId { get; init; }
+    public required int? ChapterId { get; init; }
+}
+
 public class TrainingCourseChallengeUpdateModel : TrainingCourseChallengeCreateModel;
 
 public class TrainingCourseImageTemplateAttachModel

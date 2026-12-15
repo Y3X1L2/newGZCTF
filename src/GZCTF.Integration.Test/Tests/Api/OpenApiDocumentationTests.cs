@@ -20,6 +20,8 @@ public sealed class OpenApiDocumentationTests
             EnvironmentName = Environments.Development
         });
         builder.WebHost.UseTestServer();
+        // Match the URL convention used by AddWebServices when exporting the client contract.
+        builder.Services.AddRouting(options => options.LowercaseUrls = true);
         builder.Services.AddControllers().AddApplicationPart(typeof(Program).Assembly);
         builder.AddOpenApiServices();
         await using var app = builder.Build();
@@ -30,6 +32,9 @@ public sealed class OpenApiDocumentationTests
         var content = await response.Content.ReadAsStringAsync();
         using var document = JsonDocument.Parse(content);
         Assert.True(document.RootElement.GetProperty("paths").TryGetProperty("/api/teamlab/workspace", out _));
+        Assert.True(document.RootElement.GetProperty("paths")
+            .GetProperty("/api/admin/training/courses/{courseId}/challenges/{exerciseChallengeId}/chapter")
+            .GetProperty("put").GetProperty("responses").TryGetProperty("204", out _));
         var dockerStorage = document.RootElement.GetProperty("components").GetProperty("schemas")
             .GetProperty("AgentHostFacts").GetProperty("properties")
             .GetProperty("availableDockerStorageBytes");

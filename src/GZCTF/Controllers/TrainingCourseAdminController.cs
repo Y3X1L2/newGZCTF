@@ -2007,6 +2007,33 @@ public class TrainingCourseAdminController(
         return Ok(TrainingCourseChallengeEditDetailModel.FromChallenge(link, chapterId, submissionCount));
     }
 
+    [HttpPut("{courseId:int}/challenges/{exerciseChallengeId:int}/chapter")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(RequestResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeChallengeChapter(
+        [FromRoute] int courseId, [FromRoute] int exerciseChallengeId,
+        [FromBody] TrainingChapterBindingModel model, [FromServices] ITrainingChapterBinding binding,
+        CancellationToken token = default)
+    {
+        if (!await CanEditCourse(await CurrentUser(), courseId, token))
+            return NotFound();
+
+        var result = await binding.ChangeAsync(courseId, exerciseChallengeId, model.PreviousChapterId,
+            model.ChapterId, token);
+        if (result == ChapterBindingResult.Saved)
+        {
+            logger.SystemLog($"Changed course chapter binding: course={courseId}, challenge={exerciseChallengeId}, chapter={model.ChapterId}.",
+                TaskStatus.Success, LogLevel.Information);
+            return NoContent();
+        }
+        return result switch
+        {
+            ChapterBindingResult.InvalidChapter => BadRequest(new RequestResponse("课程章节不存在。")),
+            ChapterBindingResult.Stale => Conflict(new RequestResponse("绑定章节已变更，请刷新后重试。")),
+            _ => NotFound()
+        };
+    }
+
     [HttpPut("{courseId:int}/challenges/{exerciseChallengeId:int}")]
     [ProducesResponseType(typeof(TrainingCourseChallengeEditDetailModel), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateCourseChallenge(
