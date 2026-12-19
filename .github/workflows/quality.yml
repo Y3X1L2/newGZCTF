@@ -154,17 +154,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.33.4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: src/GZCTF/ClientApp/pnpm-lock.yaml
+          node-version: 24
+
+      - name: Install the package manager pinned by ClientApp
+        working-directory: src/GZCTF/ClientApp
+        run: |
+          manager=$(node -p "require('./package.json').packageManager")
+          npm install --global "$manager"
 
       - name: Install frontend dependencies
         working-directory: src/GZCTF/ClientApp
@@ -172,6 +171,8 @@ jobs:
 
       - name: Build versioned frontend artifact
         working-directory: src/GZCTF/ClientApp
+        env:
+          VITE_APP_GIT_SHA: ${{ github.sha }}
         run: pnpm build:artifact
 
       - name: Upload frontend artifact

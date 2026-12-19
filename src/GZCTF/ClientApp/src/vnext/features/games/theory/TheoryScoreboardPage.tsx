@@ -1,7 +1,19 @@
-import { Award, Clock3, Trophy, Users } from 'lucide-react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
-import { DataState, PageHeading, StatusPill } from '../../../shared/Primitives'
+import type { TheoryScoreboardItemModel } from '@Api'
+import {
+  DataState,
+  DataTable,
+  FilterBar,
+  PageShell,
+  PageHeader,
+  SearchInput,
+  SpecItem,
+  SpecStrip,
+  StatusPill,
+  SurfaceCard,
+} from '../../../shared'
+import type { DataColumn } from '../../../shared/DataView'
 import { useGameWorkspace } from '../workspace/GameWorkspaceShell'
 import styles from './TheoryScoreboardPage.module.css'
 import { useTheoryScoreboard } from './theoryPlayerApi'
@@ -24,25 +36,18 @@ export function TheoryScoreboardPage() {
   const ongoing = Date.now() >= (game.start ?? 0) && Date.now() < (game.end ?? 0)
   const { data: items, error, mutate } = useTheoryScoreboard(gameId, ongoing ? 30_000 : 0)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [query, setQuery] = useState(searchParams.get('q') ?? '')
+  const query = searchParams.get('q') ?? ''
 
   useEffect(() => {
     if (revision > 0) void mutate()
   }, [mutate, revision])
 
-  useEffect(() => setQuery(searchParams.get('q') ?? ''), [searchParams])
-
-  useEffect(() => {
-    const current = searchParams.get('q') ?? ''
-    if (query.trim() === current) return undefined
-    const timer = window.setTimeout(() => {
-      const next = new URLSearchParams(searchParams)
-      if (query.trim()) next.set('q', query.trim())
-      else next.delete('q')
-      setSearchParams(next, { replace: true })
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query, searchParams, setSearchParams])
+  function setQuery(value: string) {
+    const next = new URLSearchParams(searchParams)
+    if (value) next.set('q', value)
+    else next.delete('q')
+    setSearchParams(next, { replace: true, preventScrollReset: true })
+  }
 
   const visibleItems = useMemo(() => {
     const keyword = (searchParams.get('q') ?? '').trim().toLocaleLowerCase('zh-CN')
@@ -63,106 +68,78 @@ export function TheoryScoreboardPage() {
     ? Math.round((items.reduce((sum, item) => sum + (item.score ?? 0), 0) / items.length) * 10) / 10
     : 0
 
-  const onQueryChange = (event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)
+  const columns: DataColumn<TheoryScoreboardItemModel>[] = [
+    {
+      id: 'rank',
+      header: '排名',
+      width: 'compact',
+      render: (item) => <span className={styles.number}>#{item.rank ?? '—'}</span>,
+    },
+    {
+      id: 'team',
+      header: '队伍',
+      render: (item) => (
+        <div className={styles.teamCell}>
+          <strong>{item.teamName || '未命名队伍'}</strong>
+          {currentItem === item && <StatusPill>我的队伍</StatusPill>}
+        </div>
+      ),
+    },
+    { id: 'user', header: '最高分成员', render: (item) => item.userName || '未公开' },
+    {
+      id: 'score',
+      header: '成绩',
+      render: (item) => (
+        <span className={styles.number}>
+          {item.score ?? 0} / {item.maxScore ?? maxScore}
+        </span>
+      ),
+    },
+    {
+      id: 'time',
+      header: '提交时间',
+      render: (item) => <span className={styles.number}>{formatTime(item.submittedAt)}</span>,
+    },
+  ]
 
   return (
-    <div className={styles.page}>
-      <PageHeading
-        actions={currentItem ? <StatusPill tone="success">我的队伍 #{currentItem.rank ?? '--'}</StatusPill> : undefined}
-        description="理论考试独立计分，榜单取每支队伍成员的最高成绩。"
-        eyebrow="THEORY SCOREBOARD"
+    <PageShell>
+      <PageHeader
         title="理论榜单"
+        description="理论考试独立计分，榜单取每支队伍成员的最高成绩。"
+        actions={currentItem && <StatusPill>我的队伍 #{currentItem.rank ?? '—'}</StatusPill>}
       />
-
-      {items ? (
-        <section aria-label="理论榜单概览" className={styles.metrics}>
-          <div>
-            <Users size={17} />
-            <span>已提交队伍</span>
-            <strong>{items.length}</strong>
-          </div>
-          <div>
-            <Award size={17} />
-            <span>试卷满分</span>
-            <strong>{maxScore}</strong>
-          </div>
-          <div>
-            <Trophy size={17} />
-            <span>平均分</span>
-            <strong>{averageScore}</strong>
-          </div>
-          <div>
-            <Clock3 size={17} />
-            <span>我的分数</span>
-            <strong>{currentItem?.score ?? '--'}</strong>
-          </div>
-        </section>
-      ) : null}
-
-      <section aria-label="理论榜单筛选" className={styles.toolbar}>
-        <label>
-          <span>搜索队伍或最高分成员</span>
-          <input
-            aria-label="搜索理论榜单"
-            onChange={onQueryChange}
-            placeholder="输入队伍或成员名称"
-            type="search"
-            value={query}
-          />
-        </label>
-        <span>{visibleItems.length} 条结果</span>
-      </section>
-
-      {!items && !error ? (
-        <DataState loading title="理论榜单加载中" />
-      ) : error ? (
-        <DataState description="比赛尚未发布理论试卷，或当前账户无权查看理论榜单。" title="理论榜单暂不可用" />
-      ) : visibleItems.length ? (
-        <div className={styles.tableViewport}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>排名</th>
-                <th>队伍</th>
-                <th>最高分成员</th>
-                <th>成绩</th>
-                <th>提交时间</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleItems.map((item) => {
-                const current = Boolean(item.teamName && item.teamName === game.teamName)
-                return (
-                  <tr data-current={current || undefined} key={`${item.teamId}:${item.rank}`}>
-                    <td>
-                      <strong className={(item.rank ?? 0) <= 3 ? styles.rankTop : styles.rank}>
-                        #{item.rank ?? '--'}
-                      </strong>
-                    </td>
-                    <td>
-                      <div className={styles.teamCell}>
-                        <strong>{item.teamName || '未命名队伍'}</strong>
-                        {current ? <StatusPill tone="success">我的队伍</StatusPill> : null}
-                      </div>
-                    </td>
-                    <td>{item.userName || <span className={styles.muted}>未公开</span>}</td>
-                    <td>
-                      <strong className={styles.score}>{item.score ?? 0}</strong>
-                      <span className={styles.maxScore}> / {item.maxScore ?? maxScore}</span>
-                    </td>
-                    <td>{formatTime(item.submittedAt)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <DataState
-          description={items?.length ? '调整搜索关键词后重试。' : '试卷尚无最终提交记录。'}
-          title={items?.length ? '没有符合条件的队伍' : '暂无理论成绩'}
-        />
+      {items && (
+        <SpecStrip>
+          <SpecItem label="已提交队伍" value={items.length} />
+          <SpecItem label="试卷满分" value={maxScore} />
+          <SpecItem label="平均分" value={averageScore} />
+          <SpecItem label="我的分数" value={currentItem?.score ?? '—'} />
+        </SpecStrip>
       )}
-    </div>
+      <SurfaceCard className={styles.board}>
+        <FilterBar>
+          <SearchInput label="搜索理论榜单" placeholder="搜索队伍或最高分成员" value={query} onValueChange={setQuery} />
+          <span aria-live="polite" className={styles.count}>
+            {visibleItems.length} 条结果
+          </span>
+        </FilterBar>
+        {error ? (
+          <DataState description="比赛尚未发布理论试卷，或当前账户无权查看理论榜单。" title="理论榜单暂不可用" />
+        ) : !items ? (
+          <DataState loading title="理论榜单加载中" />
+        ) : (
+          <DataTable
+            caption="队伍理论成绩"
+            columns={columns}
+            rows={visibleItems}
+            rowKey={(item) => `${item.teamId}:${item.rank}`}
+            rowClassName={(item) => (currentItem === item ? styles.current : undefined)}
+            emptyTitle={items.length ? '没有符合条件的队伍' : '暂无理论成绩'}
+            emptyDescription={items.length ? '调整搜索关键词后重试。' : '试卷尚无最终提交记录。'}
+          />
+        )}
+      </SurfaceCard>
+    </PageShell>
   )
 }

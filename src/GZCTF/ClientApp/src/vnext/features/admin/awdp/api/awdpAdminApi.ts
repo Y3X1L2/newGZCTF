@@ -1,6 +1,5 @@
-import api, { AwdpServiceCreateModel, ImageStatus, ImageType } from '@Api'
+import api, { AwdpServiceCreateModel } from '@Api'
 import {
-  AwdpAdminSnapshot,
   flattenAwdpInstances,
   normalizeAwdpAttackLog,
   normalizeAwdpPatchSubmission,
@@ -8,34 +7,31 @@ import {
   normalizeAwdpService,
   normalizeAwdpStatus,
 } from '../../../awdp/awdpDomain'
-import { imageTemplateAdminApi } from '../../api/imageTemplateAdminApi'
 
 export type AwdpServiceWriteModel = AwdpServiceCreateModel
 
 export const awdpAdminApi = {
-  async readyDockerImages() {
-    const response = await imageTemplateAdminApi.list({ imageType: ImageType.Docker, page: 1, pageSize: 500 })
-    return response.items
-      .filter((item) => item.status === ImageStatus.Ready && item.registryUrl)
-      .map((item) => ({ id: item.id, name: item.name, registryUrl: item.registryUrl as string }))
+  async status(gameId: number) {
+    return normalizeAwdpStatus((await api.awdpAdmin.awdpAdminGetStatus(gameId)).data)
   },
-  async snapshot(gameId: number): Promise<AwdpAdminSnapshot> {
-    const [services, status, instances, scoreboard, attackLogs, patches] = await Promise.all([
-      api.awdpAdmin.awdpAdminGetServices(gameId),
-      api.awdpAdmin.awdpAdminGetStatus(gameId),
-      api.awdpAdmin.awdpAdminGetInstances(gameId),
-      api.awdpAdmin.awdpAdminGetScoreboard(gameId),
-      api.awdpAdmin.awdpAdminGetAttackLogs(gameId, { count: 100, skip: 0 }),
-      api.awdpAdmin.awdpAdminGetPatches(gameId, { count: 100, skip: 0 }),
-    ])
-    return {
-      services: services.data.map(normalizeAwdpService),
-      status: normalizeAwdpStatus(status.data),
-      instances: flattenAwdpInstances(instances.data),
-      scoreboard: scoreboard.data.map(normalizeAwdpScore),
-      attackLogs: attackLogs.data.data.map(normalizeAwdpAttackLog),
-      patches: patches.data.data.map(normalizeAwdpPatchSubmission),
-    }
+  async services(gameId: number) {
+    return (await api.awdpAdmin.awdpAdminGetServices(gameId)).data.map(normalizeAwdpService)
+  },
+  async runtime(gameId: number) {
+    return flattenAwdpInstances((await api.awdpAdmin.awdpAdminGetInstances(gameId)).data)
+  },
+  async scoreboard(gameId: number) {
+    return (await api.awdpAdmin.awdpAdminGetScoreboard(gameId)).data.map(normalizeAwdpScore)
+  },
+  async attacks(gameId: number, skip: number, count: number) {
+    const response = await api.awdpAdmin.awdpAdminGetAttackLogs(gameId, { count, skip })
+    const { data, total } = response.data
+    return { rows: data.map((item, i) => normalizeAwdpAttackLog(item, skip + i)), total }
+  },
+  async patches(gameId: number, skip: number, count: number) {
+    const response = await api.awdpAdmin.awdpAdminGetPatches(gameId, { count, skip })
+    const { data, total } = response.data
+    return { rows: data.map(normalizeAwdpPatchSubmission), total }
   },
   async createService(gameId: number, model: AwdpServiceWriteModel) {
     const response = await api.awdpAdmin.awdpAdminCreateService(gameId, model)

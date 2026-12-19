@@ -1,3 +1,4 @@
+import { LegacyCourseEditor } from '../features/training/course/courseRoutes'
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { VNextRouteLoading } from './VNextRouteLoading'
@@ -63,6 +64,7 @@ const PracticeChallengePage = lazy(() =>
 const PracticeStatsPage = lazy(() =>
   import('../features/practice/PracticeStatsPage').then((module) => ({ default: module.PracticeStatsPage }))
 )
+const TrainingBook = lazy(() => import('../features/training/TrainingBook'))
 const TrainingPage = lazy(() =>
   import('../features/training/catalog/TrainingPage').then((module) => ({ default: module.TrainingPage }))
 )
@@ -90,16 +92,14 @@ const TrainingChallengeEditorPage = lazy(() =>
     default: module.TrainingChallengeEditorPage,
   }))
 )
-const TrainingTheoryPaperEditorPage = lazy(() =>
-  import('../features/training/admin/theory/TrainingTheoryPaperEditorPage').then((module) => ({
-    default: module.TrainingTheoryPaperEditorPage,
-  }))
-)
+const CourseAdminShell = lazy(() => import('../features/admin/courses/CourseAdminShell'))
+const AdminCoursesPage = lazy(() => import('../features/admin/courses/AdminCoursesPage'))
+const CourseManagement = lazy(() => import('../features/training/course/CourseManagement'))
 const PendingPage = lazy(() =>
   import('../features/pending/PendingPage').then((module) => ({ default: module.PendingPage }))
 )
 const AdminShell = lazy(() =>
-  import('../features/admin/shell/AdminShell').then((module) => ({ default: module.AdminShell }))
+  import('./shell/AdminShell').then((module) => ({ default: module.AdminShell }))
 )
 const AdminPendingPage = lazy(() =>
   import('../features/admin/AdminPendingPage').then((module) => ({ default: module.AdminPendingPage }))
@@ -160,6 +160,8 @@ const TeamLabConsolePage = lazy(() =>
 const GameAdminShell = lazy(() =>
   import('../features/admin/games/GameAdminShell').then((module) => ({ default: module.GameAdminShell }))
 )
+const AdminGameOverviewPage = lazy(() => import('../features/admin/games/overview/AdminGameOverviewPage'))
+const AdminGameResultsPage = lazy(() => import('../features/admin/games/overview/AdminGameResultsPage'))
 const AdminGameInfoPage = lazy(() =>
   import('../features/admin/games/AdminGameInfoPage').then((module) => ({ default: module.AdminGameInfoPage }))
 )
@@ -228,6 +230,52 @@ export function VNextApp() {
           <Route path="account/confirm" element={<VerifyPage mode="email-change" />} />
           <Route path="account/pending" element={<AuthPendingPage />} />
         </Route>
+        <Route path="admin" element={<AdminShell />}>
+          <Route index element={<Navigate replace to="dashboard" />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="games" element={<AdminGamesPage />} />
+          <Route path="exercises" element={<AdminExercisesPage />} />
+          <Route path="theory-bank" element={<AdminTheoryBankPage />} />
+          <Route path="courses" element={<AdminCoursesPage />} />
+          <Route path="courses/new" element={<TrainingCourseEditorPage />} />
+          <Route path="courses/:courseId" element={<CourseAdminShell />}>
+            <Route index element={<CourseManagement />} />
+            <Route path=":area" element={<CourseManagement />} />
+            <Route path="chapters/new" element={<TrainingChapterEditorPage />} />
+            <Route path="chapters/:chapterId" element={<TrainingChapterEditorPage />} />
+            <Route path="bank/new" element={<TrainingChallengeEditorPage />} />
+            <Route path="bank/:challengeId" element={<TrainingChallengeEditorPage />} />
+            <Route path="settings" element={<TrainingCourseEditorPage />} />
+          </Route>
+          <Route path="teamlab/*" element={<TeamLabPage />} />
+          <Route path="games/:gameId" element={<GameAdminShell />}>
+            <Route index element={<Navigate replace to="overview" />} />
+            <Route path="overview" element={<AdminGameOverviewPage />} />
+            <Route path="results" element={<AdminGameResultsPage />} />
+            <Route path="info" element={<AdminGameInfoPage />} />
+            <Route path="phases" element={<AdminGamePhasesPage />} />
+            <Route path="divisions" element={<AdminGameDivisionsPage />} />
+            <Route path="review" element={<AdminGameReviewPage />} />
+            <Route path="notices" element={<AdminGameNoticesPage />} />
+            <Route path="challenges" element={<AdminGameChallengesPage />} />
+            <Route path="challenges/:challengeId" element={<AdminChallengeEditorPage />} />
+            <Route path="theory-paper" element={<AdminTheoryPaperPage />} />
+            <Route path="theory-results" element={<AdminTheoryResultsPage />} />
+            <Route path="awdp-services" element={<AdminAwdpPage />} />
+            <Route path="teamlab" element={<AdminGameTeamLabPage />} />
+          </Route>
+          <Route path="images" element={<AdminImagesPage />} />
+          <Route path="nodes" element={<AdminNodesPage />} />
+          <Route path="nodes/:nodeId" element={<AdminNodeDetailPage />} />
+          <Route path="instances" element={<AdminInstancesPage />} />
+          <Route path="queue" element={<AdminQueuePage />} />
+          <Route path="logs" element={<AdminLogsPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="teams" element={<AdminTeamsPage />} />
+          <Route path="student-groups" element={<AdminStudentGroupsPage />} />
+          <Route path="system" element={<AdminSystemPage />} />
+          <Route path="*" element={<AdminPendingPage />} />
+        </Route>
         <Route element={<PlatformShell />}>
           <Route index element={<HomePage />} />
           <Route path="games" element={<GamesPage />} />
@@ -247,62 +295,27 @@ export function VNextApp() {
           <Route path="settings/:section?" element={<SettingsPage />} />
           <Route path="teams" element={<TeamsPage />} />
           <Route path="users/:userId" element={<UserProfilePage />} />
-          <Route path="practice" element={<PracticePage />} />
-          <Route path="practice/browse" element={<PracticeBrowsePage />} />
-          <Route path="practice/challenge/:id" element={<PracticeChallengePage />} />
+          <Route path="practice" element={<PracticePage />}>
+            <Route index element={<PracticeBrowsePage />} />
+            <Route path="browse" element={<PracticeBrowsePage />} />
+            <Route path="challenge/:id" element={<PracticeChallengePage />} />
+          </Route>
           <Route path="practice/stats" element={<PracticeStatsPage />} />
-          <Route path="training" element={<TrainingPage />} />
-          <Route path="training/courses/new" element={<TrainingCourseEditorPage />} />
-          <Route path="training/courses/:courseId" element={<TrainingCoursePage />} />
-          <Route path="training/courses/:courseId/edit" element={<TrainingCourseEditorPage />} />
-          <Route path="training/courses/:courseId/chapters/new" element={<TrainingChapterEditorPage />} />
-          <Route path="training/courses/:courseId/chapters/:chapterId/edit" element={<TrainingChapterEditorPage />} />
-          <Route path="training/courses/:courseId/challenges/new" element={<TrainingChallengeEditorPage />} />
-          <Route
-            path="training/courses/:courseId/challenges/:challengeId/edit"
-            element={<TrainingChallengeEditorPage />}
-          />
-          <Route
-            path="training/courses/:courseId/chapters/:chapterId/theory-edit"
-            element={<TrainingTheoryPaperEditorPage />}
-          />
-          <Route path="training/courses/:courseId/chapters/:chapterId" element={<TrainingChapterPage />} />
+          <Route element={<TrainingBook />}>
+            <Route path="training" element={<TrainingPage />} />
+            <Route path="training/courses/:courseId" element={<TrainingCoursePage />} />
+            <Route path="training/courses/:courseId/chapters/:chapterId" element={<TrainingChapterPage />} />
+          </Route>
+          <Route path="training/courses/new" element={<Navigate replace to="/admin/courses/new" />} />
+          <Route path="training/courses/:courseId/edit" element={<LegacyCourseEditor />} />
+          <Route path="training/courses/:courseId/chapters/new" element={<LegacyCourseEditor create="chapters" />} />
+          <Route path="training/courses/:courseId/chapters/:chapterId/edit" element={<LegacyCourseEditor />} />
+          <Route path="training/courses/:courseId/challenges/new" element={<LegacyCourseEditor create="bank" />} />
+          <Route path="training/courses/:courseId/challenges/:challengeId/edit" element={<LegacyCourseEditor />} />
+          <Route path="training/courses/:courseId/chapters/:chapterId/theory-edit" element={<LegacyCourseEditor quiz />} />
           <Route path="training/courses/:courseId/chapters/:chapterId/theory" element={<TrainingTheoryPage />} />
           <Route path="account/profile" element={<Navigate replace to="/settings/profile" />} />
           <Route path="account/settings" element={<Navigate replace to="/settings/security" />} />
-          <Route path="admin" element={<AdminShell />}>
-            <Route index element={<Navigate replace to="dashboard" />} />
-            <Route path="dashboard" element={<AdminDashboardPage />} />
-            <Route path="games" element={<AdminGamesPage />} />
-            <Route path="exercises" element={<AdminExercisesPage />} />
-            <Route path="theory-bank" element={<AdminTheoryBankPage />} />
-            <Route path="teamlab/*" element={<TeamLabPage />} />
-            <Route path="games/:gameId" element={<GameAdminShell />}>
-              <Route index element={<Navigate replace to="info" />} />
-              <Route path="info" element={<AdminGameInfoPage />} />
-              <Route path="phases" element={<AdminGamePhasesPage />} />
-              <Route path="divisions" element={<AdminGameDivisionsPage />} />
-              <Route path="review" element={<AdminGameReviewPage />} />
-              <Route path="notices" element={<AdminGameNoticesPage />} />
-              <Route path="challenges" element={<AdminGameChallengesPage />} />
-              <Route path="challenges/:challengeId" element={<AdminChallengeEditorPage />} />
-              <Route path="theory-paper" element={<AdminTheoryPaperPage />} />
-              <Route path="theory-results" element={<AdminTheoryResultsPage />} />
-              <Route path="awdp-services" element={<AdminAwdpPage />} />
-              <Route path="teamlab" element={<AdminGameTeamLabPage />} />
-            </Route>
-            <Route path="images" element={<AdminImagesPage />} />
-            <Route path="nodes" element={<AdminNodesPage />} />
-            <Route path="nodes/:nodeId" element={<AdminNodeDetailPage />} />
-            <Route path="instances" element={<AdminInstancesPage />} />
-            <Route path="queue" element={<AdminQueuePage />} />
-            <Route path="logs" element={<AdminLogsPage />} />
-            <Route path="users" element={<AdminUsersPage />} />
-            <Route path="teams" element={<AdminTeamsPage />} />
-            <Route path="student-groups" element={<AdminStudentGroupsPage />} />
-            <Route path="system" element={<AdminSystemPage />} />
-            <Route path="*" element={<AdminPendingPage />} />
-          </Route>
           <Route path="*" element={<PendingPage />} />
         </Route>
       </Routes>

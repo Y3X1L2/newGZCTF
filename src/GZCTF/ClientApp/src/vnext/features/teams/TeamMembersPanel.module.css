@@ -1,0 +1,60 @@
+.roster {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--yn-space-6);
+  scroll-margin-top: calc(var(--yn-context-height) + 16px);
+}
+.member {
+  --member-size: 52px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--yn-space-3);
+  overflow-wrap: anywhere;
+}
+.member:nth-child(4n + 2) { --member-tint: var(--yn-art-plate-blue); }
+.member:nth-child(4n + 3) { --member-tint: var(--yn-art-plate-clay); }
+.member:nth-child(4n) { --member-tint: var(--yn-art-map-slip); }
+.identity, .name, .role, .toggle, .facts {
+  display: flex;
+  align-items: center;
+  gap: var(--yn-space-2);
+}
+.identity { min-height: 36px; }
+.name {
+  margin: 0;
+  flex-wrap: wrap;
+  font: 400 clamp(17px, 1.5vw, 21px) / 1.4 var(--yn-font-serif);
+}
+.link { color: var(--yn-color-text); text-decoration: none; }
+.link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.role {
+  color: var(--yn-color-text-secondary);
+  font: 500 var(--yn-font-xs) var(--yn-font-sans);
+  gap: var(--yn-space-1);
+}
+.facts, .toggle, .bio {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+  line-height: 1.6;
+}
+.facts { flex-wrap: wrap; gap: 0 var(--yn-space-2); }
+.toggle { cursor: pointer; list-style: none; width: fit-content; }
+.toggle::-webkit-details-marker { display: none; }
+.toggle:hover .facts { color: var(--yn-color-text); }
+.arrow { flex: none; transition: transform var(--yn-motion-fast); }
+.details[open] .arrow { transform: rotate(180deg); }
+.bio { margin: var(--yn-space-2) 0 0; color: var(--yn-color-text-secondary); }
+@media (max-width: 1050px) {
+  .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 580px) {
+  .roster { gap: var(--yn-space-4) var(--yn-space-3); }
+  .member { --member-size: 38px; display: flex; flex-direction: column; gap: 0; }
+  .copy { width: 100%; }
+  .identity { gap: 0; }
+  .facts { display: grid; font-size: var(--yn-font-xs); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrow { transition: none; }
+}

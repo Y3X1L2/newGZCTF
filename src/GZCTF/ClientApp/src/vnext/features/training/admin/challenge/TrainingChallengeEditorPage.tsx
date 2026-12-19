@@ -1,6 +1,6 @@
 import { Save } from 'lucide-react'
-import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { FormEvent, useMemo, useState } from 'react'
+import { useOutletContext, useParams, useSearchParams } from 'react-router'
 import {
   ChallengeCategory,
   ChallengeType,
@@ -8,24 +8,26 @@ import {
   FileType,
   NetworkMode,
   TrainingCourseChallengeCreateModel,
-  TrainingCourseImageTemplateModel,
 } from '@Api'
-import { FileField, SelectField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
+import { FileField, NumericField, PopoverField, TextField, ToggleField } from '../../../../shared/FormControls'
 import { ActionButton, InlineFeedback } from '../../../../shared/Interaction'
-import { MarkdownContent } from '../../../../shared/MarkdownContent'
+import { EditorActionBar, EditorSection } from '../../../../shared/Layout'
+import { MarkdownEditor } from '../../../../shared/MarkdownEditor'
 import { DataState, StatusPill } from '../../../../shared/Primitives'
 import { errorMessage } from '../../../../shared/errors'
 import { useVNextPageTitle } from '../../../../shared/useVNextPageTitle'
+import layout from '../../../admin/shared/EditorLayout.module.css'
+import { useAdminListBack } from '../../../admin/shared/useAdminListNavigation'
+import { useUnsavedChangesWarning } from '../../../admin/shared/useUnsavedChangesWarning'
 import { runtimeTemplateAvailable } from '../../../challenge-runtime/imageTemplateCapabilities'
-import { EditorActionBar, EditorSection, TrainingEditorShell } from '../TrainingEditorShell'
 import {
   trainingAdminApi,
   uploadTrainingAsset,
   useTrainingAdminChallenge,
-  useTrainingAdminCourse,
   useTrainingAdminImageTemplates,
-} from '../trainingAdminApi'
-import styles from './TrainingChallengeEditorPage.module.css'
+} from '../../api/trainingAdminApi'
+import { courseRoot, type CourseContext } from '../../course/courseRoutes'
+import { TrainingEditorShell } from '../TrainingEditorShell'
 
 const emptyDraft = (): TrainingCourseChallengeCreateModel => ({
   title: '',
@@ -52,23 +54,24 @@ const emptyDraft = (): TrainingCourseChallengeCreateModel => ({
   attachmentRemoteUrl: null,
 })
 
-function templateMatchesEnvironment(template: TrainingCourseImageTemplateModel, environment?: EnvironmentType) {
-  return runtimeTemplateAvailable(template, environment)
-}
-
 export function TrainingChallengeEditorPage() {
-  const { courseId, challengeId } = useParams()
-  const navigate = useNavigate()
-  const courseNumber = Number(courseId)
+  const { challengeId } = useParams()
+  const { course, refresh } = useOutletContext<CourseContext>()
+  const courseNumber = course.id
   const challengeNumber = Number(challengeId)
-  const validCourse = Number.isInteger(courseNumber) && courseNumber > 0
   const editing = Number.isInteger(challengeNumber) && challengeNumber > 0
-  const courseRequest = useTrainingAdminCourse(courseNumber, validCourse)
-  const detailRequest = useTrainingAdminChallenge(courseNumber, challengeNumber, validCourse && editing)
-  const templatesRequest = useTrainingAdminImageTemplates(courseNumber, validCourse)
-  const course = courseRequest.data
+  const detailRequest = useTrainingAdminChallenge(courseNumber, challengeNumber, editing)
   const detail = detailRequest.data
-  const [draft, setDraft] = useState<TrainingCourseChallengeCreateModel>(emptyDraft)
+  const [params] = useSearchParams()
+  const bound = course?.chapters?.find((ch) => ch.id === Number(params.get('chapter')))?.id
+  const { back, returnToList } = useAdminListBack(courseRoot(courseNumber) + (bound ? '/chapters/' + bound : '/bank'), bound ? '?section=labs' : '')
+  const [edited, setDraft] = useState<TrainingCourseChallengeCreateModel | null>(null)
+  const draft = edited ?? {
+    ...emptyDraft(),
+    order: (course.challenges?.length ?? 0) + 1,
+    chapterId: bound ?? null,
+    ...detail,
+  }
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
@@ -76,18 +79,14 @@ export function TrainingChallengeEditorPage() {
 
   useVNextPageTitle(editing ? `编辑 ${detail?.title || '课程题目'}` : '创建课程题目')
 
-  useEffect(() => {
-    if (!course || editing) return
-    setDraft((current) => ({ ...current, order: (course.challenges?.length ?? 0) + 1 }))
-  }, [course, editing])
+  const release = useUnsavedChangesWarning(Boolean(edited || attachmentFile))
 
-  useEffect(() => {
-    if (!detail || !editing) return
-    setDraft({ ...emptyDraft(), ...detail })
-  }, [detail, editing])
-
+  const templatesRequest = useTrainingAdminImageTemplates(
+    courseNumber,
+    !!draft.environment && draft.environment !== EnvironmentType.None
+  )
   const availableTemplates = useMemo(
-    () => (templatesRequest.data ?? []).filter((template) => templateMatchesEnvironment(template, draft.environment)),
+    () => (templatesRequest.data ?? []).filter((template) => runtimeTemplateAvailable(template, draft.environment)),
     [draft.environment, templatesRequest.data]
   )
   const dynamicFlag = draft.type === ChallengeType.DynamicContainer || draft.type === ChallengeType.DynamicAttachment
@@ -96,16 +95,16 @@ export function TrainingChallengeEditorPage() {
     field: Key,
     value: TrainingCourseChallengeCreateModel[Key]
   ) => {
-    setDraft((current) => ({ ...current, [field]: value }))
+    setDraft({ ...draft, [field]: value })
   }
 
   const setEnvironment = (environment: EnvironmentType) => {
-    setDraft((current) => ({
-      ...current,
+    setDraft({
+      ...draft,
       environment,
       imageTemplateId: null,
-      containerImage: environment === EnvironmentType.None ? null : current.containerImage,
-    }))
+      containerImage: environment === EnvironmentType.None ? null : draft.containerImage,
+    })
   }
 
   const save = async (event?: FormEvent) => {
@@ -113,6 +112,21 @@ export function TrainingChallengeEditorPage() {
     const title = draft.title.trim()
     if (!title) {
       setTitleError('请输入题目名称。')
+      return
+    }
+    if (
+      !draft.order ||
+      (draft.environment === EnvironmentType.Docker &&
+        ((draft.memoryLimit ?? 0) < 32 ||
+          !draft.cpuCount ||
+          (draft.storageLimit ?? 0) < 64 ||
+          !draft.exposePort ||
+          draft.exposePort > 65535))
+    ) {
+      setFeedback({
+        tone: 'danger',
+        message: '请检查排序和资源限制，内存至少 32 MB，存储至少 64 MB，端口为 1 至 65535。',
+      })
       return
     }
     setSaving(true)
@@ -143,7 +157,9 @@ export function TrainingChallengeEditorPage() {
       } else {
         await trainingAdminApi.createChallenge(courseNumber, payload)
       }
-      navigate(`/training/courses/${courseNumber}?tab=challenges`, { replace: true })
+      await refresh()
+      release()
+      returnToList()
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程题目保存失败。') })
     } finally {
@@ -151,28 +167,28 @@ export function TrainingChallengeEditorPage() {
     }
   }
 
-  if (!validCourse) return <DataState description="课程编号不是有效数字。" title="课程参数错误" />
-  if (!course || (editing && !detail)) {
-    if (!courseRequest.error && (!editing || !detailRequest.error)) {
-      return <DataState loading title="题目编辑器加载中" />
-    }
-    return <DataState description="课程或题目不存在，或当前账户没有访问权限。" title="无法打开题目编辑器" />
+  const backNav = { ...back, disabled: saving, label: bound ? '返回章节实验' : '返回课程题库' }
+  let unavailable
+  if (challengeId !== undefined && !editing) unavailable = <DataState title="编号无效" />
+  else if (editing && !detail) {
+    unavailable = detailRequest.error
+      ? <DataState description="课程或题目不存在，或当前账户没有访问权限。" title="无法打开题目编辑器" />
+      : <DataState loading title="题目编辑器加载中" />
+  } else if (!course.canEdit) {
+    unavailable = <DataState description="只有课程教师和管理员可以维护课程题目。" title="没有题目编辑权限" />
   }
-  if (!course.canEdit)
-    return <DataState description="只有课程教师和管理员可以维护课程题目。" title="没有题目编辑权限" />
+  if (unavailable) return <TrainingEditorShell back={backNav}>{unavailable}</TrainingEditorShell>
 
   return (
     <TrainingEditorShell
-      backLabel="返回题目管理"
-      backTo={`/training/courses/${courseNumber}?tab=challenges`}
-      eyebrow="COURSE CHALLENGE"
+      back={backNav}
       meta={detail?.hasSubmittedAnswers ? <StatusPill tone="warning">已有学员提交记录</StatusPill> : null}
       title={editing ? '编辑课程题目' : '创建课程题目'}
     >
       {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      <form className={styles.form} onSubmit={(event) => void save(event)}>
+      <form className={layout.stack} onSubmit={(event) => void save(event)}>
         <EditorSection title="题目身份">
-          <div className={styles.fieldGrid}>
+          <div className={layout.pair}>
             <TextField
               error={titleError}
               label="内部名称"
@@ -188,79 +204,61 @@ export function TrainingChallengeEditorPage() {
               onValueChange={(value) => updateDraftField('displayTitle', value)}
               value={draft.displayTitle ?? ''}
             />
-            <SelectField
+            <PopoverField
               label="题目分类"
-              onValueChange={(value) => updateDraftField('category', value as ChallengeCategory)}
-              value={draft.category}
-            >
-              {Object.values(ChallengeCategory).map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
+              onChange={(value) => updateDraftField('category', value as ChallengeCategory)}
+              value={String(draft.category ?? '')}
+              options={Object.values(ChallengeCategory).map((value) => ({ value, label: value }))}
+            />
+            <PopoverField
               label="绑定章节"
-              onValueChange={(value) =>
-                setDraft((current) => ({
-                  ...current,
-                  chapterId: value ? Number(value) : null,
-                }))
-              }
-              value={draft.chapterId ?? ''}
-            >
-              <option value="">暂不绑定章节</option>
-              {(course.chapters ?? []).map((chapter) => (
-                <option key={chapter.id} value={chapter.id}>
-                  {chapter.title}
-                </option>
-              ))}
-            </SelectField>
-            <TextField
+              onChange={(value) => updateDraftField('chapterId', value ? Number(value) : null)}
+              value={String(draft.chapterId ?? '')}
+              options={[
+                { value: '', label: '暂不绑定章节' },
+                ...(course.chapters ?? []).map((ch) => ({ value: String(ch.id), label: ch.title || '#' + ch.id })),
+              ]}
+            />
+            <NumericField
               label="排序"
-              min={1}
-              onValueChange={(value) => updateDraftField('order', Number(value))}
-              type="number"
-              value={draft.order ?? 1}
+              onValueChange={(value) => updateDraftField('order', value ? Number(value) : undefined)}
+              value={draft.order ?? ''}
             />
             <ToggleField
               checked={draft.isRequired ?? true}
               description="必做题会参与章节完成条件。"
               label="必做题"
-              onChange={(checked) => setDraft((current) => ({ ...current, isRequired: checked }))}
+              onChange={(checked) => updateDraftField('isRequired', checked)}
             />
           </div>
         </EditorSection>
 
         <EditorSection description="支持 Markdown。" title="题目内容">
-          <div className={styles.markdownGrid}>
-            <TextAreaField
-              label="题目说明 Markdown"
-              onValueChange={(value) => updateDraftField('content', value)}
-              rows={22}
-              value={draft.content}
-            />
-            <article className={styles.preview}>
-              <header>实时预览</header>
-              <MarkdownContent source={draft.content || '暂无题目说明。'} />
-            </article>
-          </div>
+          <MarkdownEditor
+            label="题目说明 Markdown"
+            onValueChange={(value) => updateDraftField('content', value)}
+            rows={22}
+            value={draft.content}
+            emptyPreview="暂无题目说明。"
+          />
         </EditorSection>
 
         <EditorSection description="选择一个本地附件或外部链接。" title="题目附件">
-          <div className={styles.fieldGrid}>
-            <SelectField
+          <div className={layout.pair}>
+            <PopoverField
               label="附件类型"
-              onValueChange={(value) => updateDraftField('attachmentType', value as FileType)}
-              value={draft.attachmentType}
-            >
-              <option value={FileType.None}>无附件</option>
-              <option value={FileType.Local}>本地上传</option>
-              <option value={FileType.Remote}>外部链接</option>
-            </SelectField>
+              onChange={(value) => updateDraftField('attachmentType', value as FileType)}
+              value={String(draft.attachmentType ?? '')}
+              options={[
+                { value: FileType.None, label: '无附件' },
+                { value: FileType.Local, label: '本地上传' },
+                { value: FileType.Remote, label: '外部链接' },
+              ]}
+            />
             {draft.attachmentType === FileType.Local ? (
               <FileField
-                hint={attachmentFile?.name || detail?.attachmentFileName || undefined}
+                file={attachmentFile}
+                hint={attachmentFile ? undefined : detail?.attachmentFileName || undefined}
                 label="附件文件"
                 onChange={setAttachmentFile}
               />
@@ -278,48 +276,51 @@ export function TrainingChallengeEditorPage() {
         </EditorSection>
 
         <EditorSection description="只有当前课程已就绪的模板会出现在选择列表中。" title="运行环境">
-          <div className={styles.stack}>
-            <div className={styles.fieldGrid}>
-              <SelectField
+          <div className={layout.stack}>
+            <div className={layout.pair}>
+              <PopoverField
                 label="题目类型"
-                onValueChange={(value) => updateDraftField('type', value as ChallengeType)}
-                value={draft.type}
-              >
-                {Object.values(ChallengeType).map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </SelectField>
-              <SelectField
+                onChange={(value) => updateDraftField('type', value as ChallengeType)}
+                value={String(draft.type ?? '')}
+                options={Object.values(ChallengeType).map((value) => ({ value, label: value }))}
+              />
+              <PopoverField
                 label="运行环境"
-                onValueChange={(value) => setEnvironment(value as EnvironmentType)}
-                value={draft.environment}
-              >
-                <option value={EnvironmentType.None}>无运行环境</option>
-                <option value={EnvironmentType.Docker}>Docker</option>
-                <option value={EnvironmentType.WindowsVM}>Windows VM</option>
-              </SelectField>
+                onChange={(value) => setEnvironment(value as EnvironmentType)}
+                value={String(draft.environment ?? '')}
+                options={[
+                  { value: EnvironmentType.None, label: '无运行环境' },
+                  { value: EnvironmentType.Docker, label: 'Docker' },
+                  { value: EnvironmentType.WindowsVM, label: 'Windows VM' },
+                ]}
+              />
               {draft.environment !== EnvironmentType.None ? (
-                <SelectField
+                <PopoverField
                   label="课程环境模板"
-                  onValueChange={(value) => {
+                  disabled={templatesRequest.isLoading || Boolean(templatesRequest.error)}
+                  hint={
+                    templatesRequest.error
+                      ? '课程模板读取失败，请刷新重试。'
+                      : templatesRequest.isLoading
+                        ? '正在读取模板'
+                        : !availableTemplates.length
+                          ? '暂无可用模板'
+                          : undefined
+                  }
+                  onChange={(value) => {
                     const template = availableTemplates.find((item) => item.id === Number(value))
-                    setDraft((current) => ({
-                      ...current,
+                    setDraft({
+                      ...draft,
                       imageTemplateId: template?.id ?? null,
-                      containerImage: template?.registryUrl ?? current.containerImage,
-                    }))
+                      containerImage: template?.registryUrl ?? draft.containerImage,
+                    })
                   }}
-                  value={draft.imageTemplateId ?? ''}
-                >
-                  <option value="">请选择已就绪模板</option>
-                  {availableTemplates.map((template) => (
-                    <option key={template.id} value={template.id}>
-                      #{template.id} {template.name}
-                    </option>
-                  ))}
-                </SelectField>
+                  value={String(draft.imageTemplateId ?? '')}
+                  options={[
+                    { value: '', label: '请选择已就绪模板' },
+                    ...availableTemplates.map((t) => ({ value: String(t.id), label: '#' + t.id + ' ' + t.name })),
+                  ]}
+                />
               ) : null}
               {draft.environment === EnvironmentType.Docker ? (
                 <TextField
@@ -331,35 +332,26 @@ export function TrainingChallengeEditorPage() {
               ) : null}
             </div>
             {draft.environment === EnvironmentType.Docker ? (
-              <div className={styles.resourceGrid}>
-                <TextField
+              <div className={layout.resources}>
+                <NumericField
                   label="内存 MB"
-                  min={32}
-                  onValueChange={(value) => updateDraftField('memoryLimit', Number(value))}
-                  type="number"
-                  value={draft.memoryLimit ?? 128}
+                  onValueChange={(value) => updateDraftField('memoryLimit', value ? Number(value) : undefined)}
+                  value={draft.memoryLimit ?? ''}
                 />
-                <TextField
+                <NumericField
                   label="CPU"
-                  min={1}
-                  onValueChange={(value) => updateDraftField('cpuCount', Number(value))}
-                  type="number"
-                  value={draft.cpuCount ?? 1}
+                  onValueChange={(value) => updateDraftField('cpuCount', value ? Number(value) : undefined)}
+                  value={draft.cpuCount ?? ''}
                 />
-                <TextField
+                <NumericField
                   label="存储 MB"
-                  min={64}
-                  onValueChange={(value) => updateDraftField('storageLimit', Number(value))}
-                  type="number"
-                  value={draft.storageLimit ?? 256}
+                  onValueChange={(value) => updateDraftField('storageLimit', value ? Number(value) : undefined)}
+                  value={draft.storageLimit ?? ''}
                 />
-                <TextField
+                <NumericField
                   label="暴露端口"
-                  max={65535}
-                  min={1}
-                  onValueChange={(value) => updateDraftField('exposePort', Number(value))}
-                  type="number"
-                  value={draft.exposePort ?? 80}
+                  onValueChange={(value) => updateDraftField('exposePort', value ? Number(value) : undefined)}
+                  value={draft.exposePort ?? ''}
                 />
               </div>
             ) : null}
@@ -367,23 +359,22 @@ export function TrainingChallengeEditorPage() {
         </EditorSection>
 
         <EditorSection description="动态 Flag 必须保留团队哈希占位符；所有题型均不支持多 Flag。" title="判题规则">
-          <div className={styles.fieldGrid}>
-            <SelectField
+          <div className={layout.pair}>
+            <PopoverField
               label="网络模式"
-              onValueChange={(value) => updateDraftField('networkMode', value as NetworkMode)}
-              value={draft.networkMode ?? NetworkMode.Open}
-            >
-              <option value={NetworkMode.Open}>开放网络</option>
-              <option value={NetworkMode.Isolated}>隔离网络</option>
-              <option value={NetworkMode.Custom}>自定义网络</option>
-            </SelectField>
-            <TextField
+              onChange={(value) => updateDraftField('networkMode', value as NetworkMode)}
+              value={String(draft.networkMode ?? NetworkMode.Open ?? '')}
+              options={[
+                { value: NetworkMode.Open, label: '开放网络' },
+                { value: NetworkMode.Isolated, label: '隔离网络' },
+                { value: NetworkMode.Custom, label: '自定义网络' },
+              ]}
+            />
+            <NumericField
               hint="0 表示不限制。"
               label="提交次数限制"
-              min={0}
-              onValueChange={(value) => updateDraftField('submissionLimit', Number(value))}
-              type="number"
-              value={draft.submissionLimit ?? 0}
+              onValueChange={(value) => updateDraftField('submissionLimit', value ? Number(value) : undefined)}
+              value={draft.submissionLimit ?? ''}
             />
             {dynamicFlag ? (
               <TextField

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { NodeStatus } from '@Api'
+import { NodeCapability, NodeStatus } from '@Api'
 import type { NodeSummary } from '../api'
-import { liveTelemetryNodes, telemetrySample } from './nodeTelemetry'
+import { liveTelemetryNodes, telemetrySample, slotUsage, slotDetail } from './nodeTelemetry'
 
 const now = 1_000_000
 const node = (changes: Partial<NodeSummary> = {}) =>
@@ -28,4 +28,17 @@ describe('node telemetry facts', () => {
     expect(telemetrySample(nodes.slice(1), now)).toBeNull()
   })
 
+  it('预留已包含在占用中，自动容量不能用保存的配置推断实时上限', () => {
+    const manual = node({
+      capabilities: NodeCapability.Docker,
+      allocatedContainers: 4,
+      reservedContainers: 2,
+      maxContainers: 10,
+    })
+    const automatic = { ...manual, automaticCapacity: true }
+    expect(slotUsage([manual])).toEqual({ docker: { value: 4, reserved: 2, max: 10 }, vm: null })
+    const { docker } = slotUsage([manual, automatic])
+    expect(docker).toEqual({ value: 8, reserved: 4, max: null })
+    expect(slotDetail(docker!)).toBe('8 · 自动容量（含预留 4）')
+  })
 })

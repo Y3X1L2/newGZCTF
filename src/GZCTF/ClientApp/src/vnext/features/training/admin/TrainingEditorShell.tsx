@@ -1,72 +1,29 @@
-import { ArrowLeft } from 'lucide-react'
-import { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Fragment, type ComponentProps, type ReactNode } from 'react'
+import { useParams } from 'react-router'
+import { PageBackNav, PageShell } from '../../../shared/Layout'
+import { AdminPageHeader } from '../../admin/shared/AdminWorkbench'
 import styles from './TrainingEditorShell.module.css'
 
 export function TrainingEditorShell({
-  backTo,
-  backLabel,
-  eyebrow,
   title,
-  description,
+  back,
   meta,
   actions,
   children,
 }: {
-  backTo: string
-  backLabel: string
-  eyebrow: string
-  title: string
-  description?: string
+  title?: string
+  back?: ComponentProps<typeof PageBackNav>
   meta?: ReactNode
   actions?: ReactNode
   children: ReactNode
 }) {
+  const Wrapper = useParams().courseId ? Fragment : PageShell
   return (
-    <div className={styles.page}>
-      <Link className={styles.backLink} to={backTo}>
-        <ArrowLeft size={16} />
-        {backLabel}
-      </Link>
-      <header className={styles.header}>
-        <div>
-          <span>{eyebrow}</span>
-          <h1>{title}</h1>
-          {description ? <p>{description}</p> : null}
-          {meta ? <div className={styles.meta}>{meta}</div> : null}
-        </div>
-        {actions ? <div className={styles.headerActions}>{actions}</div> : null}
-      </header>
+    <Wrapper>
+      {back && <PageBackNav embedded {...back} />}
+      {title && <AdminPageHeader title={title} actions={actions} />}
+      {meta && <div className={styles.meta}>{meta}</div>}
       {children}
-    </div>
-  )
-}
-
-export function EditorSection({
-  title,
-  description,
-  children,
-}: {
-  title: string
-  description?: string
-  children: ReactNode
-}) {
-  return (
-    <section className={styles.section}>
-      <header>
-        <h2>{title}</h2>
-        {description ? <p>{description}</p> : null}
-      </header>
-      <div>{children}</div>
-    </section>
-  )
-}
-
-export function EditorActionBar({ children, status }: { children: ReactNode; status?: ReactNode }) {
-  return (
-    <footer className={styles.actionBar}>
-      <div>{status}</div>
-      <div>{children}</div>
-    </footer>
+    </Wrapper>
   )
 }

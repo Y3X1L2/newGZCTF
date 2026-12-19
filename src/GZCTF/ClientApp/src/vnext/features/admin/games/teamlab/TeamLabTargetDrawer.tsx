@@ -7,6 +7,8 @@ import { DetailDrawer, StatusBadge } from '../../shared/AdminWorkbench'
 import { formatAdminDate } from '../../shared/adminFormat'
 import type { TeamLabGameRollout, TeamLabGameTarget } from '../../api/teamlabGameAdminApi'
 import { targetStatusMeta } from './teamLabGamePresentation'
+import { ToolbarGroup } from '../../../../shared'
+import layout from '../../shared/EditorLayout.module.css'
 import styles from './TeamLabGame.module.css'
 
 export function TeamLabTargetDrawer({
@@ -51,17 +53,17 @@ export function TeamLabTargetDrawer({
   return (
     <>
       <DetailDrawer
-        footer={target ? <div className={styles.drawerActions}><ActionButton disabled={!canRebuild || busy} icon={<RotateCcw size={16} />} onClick={() => setConfirm('rebuild')} type="button">重建环境</ActionButton><ActionButton disabled={!canCleanup || busy} icon={<Trash2 size={16} />} onClick={() => setConfirm('cleanup')} tone="danger" type="button">清理环境</ActionButton></div> : null}
+        footer={target ? <ToolbarGroup align="end"><ActionButton disabled={!canRebuild || busy} icon={<RotateCcw size={16} />} onClick={() => setConfirm('rebuild')} type="button">重建环境</ActionButton><ActionButton disabled={!canCleanup || busy} icon={<Trash2 size={16} />} onClick={() => setConfirm('cleanup')} tone="danger" type="button">清理环境</ActionButton></ToolbarGroup> : null}
         onClose={onClose}
         open={Boolean(target)}
         title={target?.displayName ?? '队伍环境'}
       >
         {target && meta ? (
-          <div className={styles.targetDetail}>
+          <div className={layout.stack}>
             {actionError ? <InlineFeedback tone="danger">{errorMessage(actionError, '队伍环境操作失败。')}</InlineFeedback> : null}
-            <dl>
-              <div><dt>准备状态</dt><dd><StatusBadge pulse={meta.active} tone={meta.tone}>{meta.label}</StatusBadge></dd></div>
-              <div><dt>最后更新</dt><dd>{formatAdminDate(target.updatedAt)}</dd></div>
+            <dl className={layout.pair}>
+              <div><dt className={layout.note}>准备状态</dt><dd className={styles.value}><StatusBadge pulse={meta.active} tone={meta.tone}>{meta.label}</StatusBadge></dd></div>
+              <div><dt className={layout.note}>最后更新</dt><dd className={styles.value}>{formatAdminDate(target.updatedAt)}</dd></div>
             </dl>
             {target.error ? <InlineFeedback tone="danger">{target.error}</InlineFeedback> : null}
             {target.runtimeId ? <Link className={styles.runtimeLink} to={`/admin/teamlab?runtime=${encodeURIComponent(target.runtimeId)}`}><ExternalLink size={16} />打开环境</Link> : null}

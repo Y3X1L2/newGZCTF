@@ -1,123 +1,183 @@
-import { Box, FileArchive, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Link2, Plus, Unlink } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { EnvironmentType, TrainingCourseModel } from '@Api'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
-import { DataState, StatusPill } from '../../../../shared/Primitives'
+import type { TrainingCourseChallengeModel as Lab } from '@Api'
+import {
+  ActionButton,
+  ActionLink,
+  DataTable,
+  DetailDrawer,
+  SearchInput,
+  ToolbarGroup,
+  VNextConfirmDialog,
+} from '../../../../shared'
 import { errorMessage } from '../../../../shared/errors'
-import { trainingAdminApi } from '../../admin/trainingAdminApi'
-import styles from './CourseChallengesPanel.module.css'
-import { CourseManagementActionLink, CourseManagementPanelHeader } from './CourseManagementPanelHeader'
+import { EditDeleteActions } from '../../../admin/shared/TableActions'
+import { TableIdentity } from '../../../admin/shared/TableIdentity'
+import { trainingAdminApi } from '../../api/trainingAdminApi'
+import { courseLabs } from '../../training'
+import { useAdminListNavigation } from '../../../admin/shared/useAdminListNavigation'
+import { courseRoot, type ManagedCourse } from '../courseRoutes'
 
 export function CourseChallengesPanel({
   course,
   onCourseChanged,
+  chapterId,
 }: {
-  course: TrainingCourseModel
+  course: ManagedCourse
   onCourseChanged: () => Promise<unknown>
+  chapterId?: number
 }) {
-  const courseId = course.id ?? 0
-  const challenges = [...(course.challenges ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
-  const [deleteId, setDeleteId] = useState<number | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
-
-  const remove = async () => {
-    if (!deleteId || saving) return
-    setSaving(true)
-    setFeedback(null)
-    try {
-      await trainingAdminApi.removeChallenge(courseId, deleteId)
-      await onCourseChanged()
-      setDeleteId(null)
-      setFeedback({ tone: 'success', message: '课程题目已删除。' })
-    } catch (requestError) {
-      setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程题目删除失败。') })
-    } finally {
-      setSaving(false)
-    }
+  const id = course.id
+  const list = useAdminListNavigation('labs')
+  const [target, setTarget] = useState<Lab | null>(null)
+  const [failure, setFailure] = useState('')
+  const [picker, setPicker] = useState(false)
+  const [query, setQuery] = useState('')
+  const base = courseRoot(id) + '/bank/'
+  const search = chapterId ? '?chapter=' + chapterId : ''
+  const all = [...courseLabs(course)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  const rows = chapterId ? all.filter((item) => item.chapterId === chapterId) : all
+  const free = all.filter(
+    (item) =>
+      !item.chapterId && [item.title, item.displayTitle].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  )
+  function edit(item: Lab) {
+    if (item.exerciseChallengeId) list.open(base + item.exerciseChallengeId + search, item.exerciseChallengeId)
   }
+  const name = (item: Lab) => item.displayTitle || item.title || '未命名实操题'
+  const identity = (item: Lab) => <TableIdentity title={name(item)} detail={item.category} />
 
   return (
-    <section className={styles.panel}>
-      <CourseManagementPanelHeader
-        actions={
-          <CourseManagementActionLink icon={<Plus size={17} />} to={`/training/courses/${courseId}/challenges/new`}>
-            创建题目
-          </CourseManagementActionLink>
-        }
-        eyebrow="COURSE CHALLENGES"
-        title="课程题目"
+    <>
+      <ToolbarGroup>
+        {chapterId && (
+          <ActionButton icon={<Link2 size={16} />} onClick={() => setPicker(true)}>
+            关联实操题
+          </ActionButton>
+        )}
+        <ActionLink tone="primary" icon={<Plus size={16} />} state={list.origin} to={base + 'new' + search}>
+          新建实操题
+        </ActionLink>
+      </ToolbarGroup>
+      <DataTable
+        caption="课程实操题列表"
+        rows={rows}
+        rowKey={(item) => item.exerciseChallengeId!}
+        emptyTitle={chapterId ? '本章尚未关联实验' : '暂无实操题'}
+        emptyDescription="可在课程中创建实操题，并选择绑定章节。"
+        rowRef={item => list.rowRef(item.exerciseChallengeId)}
+        onRowClick={edit}
+        columns={[
+          { id: 'name', header: '实操题', render: identity },
+          {
+            id: 'chapter',
+            header: '绑定章节',
+            visibility: 'tablet',
+            render: (item) =>
+              item.chapterId
+                ? course.chapters?.find((ch) => ch.id === item.chapterId)?.title || '#' + item.chapterId
+                : '未绑定',
+          },
+          { id: 'required', header: '要求', width: 'compact', render: (item) => (item.isRequired ? '必做' : '选做') },
+          {
+            id: 'actions',
+            header: '操作',
+            align: 'right',
+            width: 'compact',
+            render: (item) =>
+              chapterId ? (
+                <ActionButton
+                  size="sm"
+                  tone="ghost"
+                  icon={<Unlink size={15} />}
+                  onClick={() => {
+                    setFailure('')
+                    setTarget(item)
+                  }}
+                >
+                  解除关联
+                </ActionButton>
+              ) : (
+                <EditDeleteActions
+                  name={name(item)}
+                  onEdit={() => edit(item)}
+                  onDelete={() => {
+                    setFailure('')
+                    setTarget(item)
+                  }}
+                />
+              ),
+          },
+        ]}
       />
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      {challenges.length ? (
-        <div className={styles.challengeList}>
-          {challenges.map((challenge) => (
-            <article key={challenge.exerciseChallengeId}>
-              <span className={styles.challengeIcon}>
-                {challenge.environment === EnvironmentType.None ? <FileArchive size={18} /> : <Box size={18} />}
-              </span>
-              <div>
-                <strong>{challenge.displayTitle || challenge.title || `题目 ${challenge.exerciseChallengeId}`}</strong>
-                <small>
-                  #{challenge.exerciseChallengeId} · {challenge.category} · {challenge.type}
-                </small>
-              </div>
-              <StatusPill tone={challenge.isRequired ? 'warning' : 'neutral'}>
-                {challenge.isRequired ? '必做' : '选做'}
-              </StatusPill>
-              <span className={styles.chapterLabel}>
-                {challenge.chapterId ? `章节 #${challenge.chapterId}` : '未绑定章节'}
-              </span>
-              <div className={styles.rowActions}>
-                <Link
-                  aria-label="编辑课程题目"
-                  title="编辑课程题目"
-                  to={`/training/courses/${courseId}/challenges/${challenge.exerciseChallengeId}/edit`}
+      <DetailDrawer title="关联实操题" open={picker} onClose={() => setPicker(false)}>
+        <SearchInput
+          label="搜索未绑定的实操题"
+          placeholder="搜索未绑定的实操题"
+          value={query}
+          onValueChange={setQuery}
+        />
+        <DataTable
+          caption="未绑定的实操题"
+          rows={free}
+          rowKey={(item) => item.exerciseChallengeId!}
+          emptyTitle="没有可关联的实操题"
+          emptyDescription="仅显示本课程中尚未绑定章节的题目。"
+          columns={[
+            { id: 'name', header: '实操题', render: identity },
+            {
+              id: 'link',
+              header: '',
+              width: 'compact',
+              render: (item) => (
+                <ActionButton
+                  onClick={() => {
+                    setPicker(false)
+                    setFailure('')
+                    setTarget(item)
+                  }}
                 >
-                  <Pencil size={16} />
-                </Link>
-                <button
-                  aria-label="删除课程题目"
-                  onClick={() => setDeleteId(challenge.exerciseChallengeId ?? null)}
-                  title="删除课程题目"
-                  type="button"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <DataState description="创建题目后可在章节编辑和课程题目管理中使用。" title="暂无课程题目" />
-      )}
-
-      <VNextDialog
-        description="删除后章节将不再显示此题。已有提交记录时可能无法删除。"
-        eyebrow="DELETE CHALLENGE"
-        footer={
-          <>
-            <ActionButton onClick={() => setDeleteId(null)} type="button">
-              取消
-            </ActionButton>
-            <ActionButton
-              disabled={saving}
-              icon={<Trash2 size={16} />}
-              onClick={() => remove()}
-              tone="danger"
-              type="button"
-            >
-              {saving ? '正在删除' : '确认删除'}
-            </ActionButton>
-          </>
+                  选择
+                </ActionButton>
+              ),
+            },
+          ]}
+        />
+      </DetailDrawer>
+      <VNextConfirmDialog
+        open={!!target}
+        onClose={() => setTarget(null)}
+        title={!chapterId ? '删除课程实操题' : target?.chapterId ? '解除关联' : '关联实操题'}
+        tone={chapterId ? 'primary' : 'danger'}
+        confirmLabel={chapterId ? '确认' : '删除题目'}
+        message={target ? name(target) : ''}
+        description={
+          failure ||
+          (!chapterId
+            ? '删除后本课程将无法再使用这道题。'
+            : target?.chapterId
+              ? '保留题目，仅从本章移除。'
+              : '将这道题加入当前章节。')
         }
-        onClose={() => setDeleteId(null)}
-        open={Boolean(deleteId)}
-        title="删除课程题目"
-      >
-        <InlineFeedback tone="danger">题目内容、Flag 配置和附件绑定将被删除。</InlineFeedback>
-      </VNextDialog>
-    </section>
+        onConfirm={async () => {
+          if (!target?.exerciseChallengeId) return false
+          try {
+            if (chapterId)
+              await trainingAdminApi.bindChallenge(
+                id,
+                target.exerciseChallengeId,
+                target.chapterId ?? null,
+                target.chapterId ? null : chapterId
+              )
+            else await trainingAdminApi.removeChallenge(id, target.exerciseChallengeId)
+            await onCourseChanged()
+            return true
+          } catch (err) {
+            setFailure(errorMessage(err, '题目更新失败。'))
+            return false
+          }
+        }}
+      />
+    </>
   )
 }

@@ -55,7 +55,7 @@ export const commonAdminKeys = {
     keyword,
     includeArchived,
   ] as const,
-  studentGroup: (groupId: number | null) => ['vnext:admin:student-group', groupId] as const,
+  studentGroup: (groupId: number) => ['vnext:admin:student-group', groupId] as const,
   systemConfig: ['vnext:admin:system-config'] as const,
 }
 

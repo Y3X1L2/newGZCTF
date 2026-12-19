@@ -1,0 +1,5 @@
+.content {
+  --yn-table-rule: none;
+  --yn-table-heading: var(--yn-color-canvas-raised);
+  --yn-table-stripe: color-mix(in srgb, var(--yn-color-canvas-raised) 38%, transparent);
+}

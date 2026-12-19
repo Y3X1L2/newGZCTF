@@ -1,0 +1,103 @@
+.album {
+  min-width: 0;
+  scroll-margin-top: calc(var(--yn-context-height) + var(--yn-space-6));
+  --yn-section-copy-basis: 7rem;
+}
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: clamp(24px, 5vw, 76px);
+}
+.chart {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--yn-space-2);
+}
+.chartHeading, .issue, .story {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--yn-space-2) var(--yn-space-4);
+}
+.chartTitle {
+  margin: 0;
+  color: var(--yn-color-text-secondary);
+  font: 550 var(--yn-font-md) / 40px var(--yn-font-sans);
+}
+.radarFigure {
+  display: grid;
+  justify-items: center;
+  gap: var(--yn-space-2);
+  margin: 0;
+}
+.radarCaption, .issue, .date, .note {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+}
+.radarCaption {
+  display: grid;
+  text-align: center;
+  gap: var(--yn-space-1);
+  overflow-wrap: anywhere;
+}
+.comparison { color: var(--yn-color-text); }
+.comparison::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--yn-color-signal);
+}
+.firstGame, .storyLink {
+  color: var(--yn-color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--yn-color-border-strong);
+  text-underline-offset: 0.24em;
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.moment {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: baseline;
+  padding-block: var(--yn-space-3);
+  overflow-wrap: anywhere;
+}
+.date {
+  font-family: var(--yn-font-mono);
+  display: flex;
+  align-items: center;
+  gap: var(--yn-space-3);
+}
+.date::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yn-color-signal);
+}
+.lines { display: grid; gap: var(--yn-space-2); }
+.story { color: var(--yn-color-text-secondary); font-size: var(--yn-font-md); align-items: baseline; }
+.storyLink {
+  border: none;
+  padding: 0;
+  background: transparent;
+  font: 400 var(--yn-font-lg) / 1.5 var(--yn-font-serif);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.storyLink:hover, .storyLink:focus-visible { text-decoration-color: var(--yn-color-text); }
+@media (max-width: 860px) {
+  .charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .moment { grid-template-columns: 1fr; gap: var(--yn-space-2); }
+  .story { padding-left: 19px; display: grid; }
+}

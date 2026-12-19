@@ -1,8 +1,9 @@
 import { ExternalLink, PlayCircle } from 'lucide-react'
 import { TrainingCourseChapterModel, TrainingCourseVideoProvider } from '@Api'
 import { InlineFeedback } from '../../../shared/Interaction'
+import { SectionHeader } from '../../../shared/Primitives'
 import { safeResourceHref } from '../../../shared/urls'
-import styles from './TrainingChapterPage.module.css'
+import styles from './TrainingChapterVideo.module.css'
 
 function isHost(hostname: string, domain: string) {
   return hostname === domain || hostname.endsWith(`.${domain}`)
@@ -52,18 +53,13 @@ export function TrainingChapterVideo({ chapter }: { chapter: TrainingCourseChapt
 
   return (
     <section className={styles.videoSection} id="chapter-video">
-      <header className={styles.sectionHeader}>
-        <div>
-          <span>LESSON VIDEO</span>
-          <h2>章节视频</h2>
-        </div>
-        <PlayCircle size={20} />
-      </header>
+      <SectionHeader title="章节视频" />
       {source ? (
         <video className={styles.videoPlayer} controls preload="metadata" src={source} />
       ) : embed ? (
         <div className={styles.videoFrame}>
           <iframe
+            className={styles.embedded}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -76,7 +72,7 @@ export function TrainingChapterVideo({ chapter }: { chapter: TrainingCourseChapt
           <PlayCircle size={22} />
           <span>
             <strong>在新窗口打开章节视频</strong>
-            <small>{chapter.videoUrl}</small>
+            <small className={styles.videoUrl}>{chapter.videoUrl}</small>
           </span>
           <ExternalLink size={18} />
         </a>

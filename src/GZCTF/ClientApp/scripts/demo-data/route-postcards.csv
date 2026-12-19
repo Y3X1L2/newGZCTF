@@ -1,0 +1,4 @@
+card_id,url
+01,https://example.invalid/atlas?sheet=1&color=sage#legend
+02,https://example.invalid/folio?color=ochre&sheet=2#cover
+03,https://example.invalid/notebook?color=ink&sheet=3#margin

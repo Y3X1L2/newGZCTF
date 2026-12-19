@@ -1,0 +1,20 @@
+/* 同一套墨阶用于足迹、全年活动图及各自的图例。 */
+.inkCell {
+  background-color: color-mix(in srgb, var(--yn-color-text) 8%, transparent);
+}
+
+.inkCell[data-level='1'] {
+  background-color: color-mix(in srgb, var(--yn-color-text) 24%, transparent);
+}
+
+.inkCell[data-level='2'] {
+  background-color: color-mix(in srgb, var(--yn-color-text) 46%, transparent);
+}
+
+.inkCell[data-level='3'] {
+  background-color: color-mix(in srgb, var(--yn-color-text) 70%, transparent);
+}
+
+.inkCell[data-level='4'] {
+  background-color: var(--yn-color-text);
+}

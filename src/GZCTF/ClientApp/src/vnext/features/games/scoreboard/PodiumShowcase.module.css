@@ -1,0 +1,70 @@
+.podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(10px, 1.3vw, 20px);
+}
+.podium[data-places='1'] { grid-template-columns: minmax(0, 1fr); }
+.podium[data-places='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.honour {
+  --paper: color-mix(in srgb, var(--pigment) 5%, var(--yn-color-surface));
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 32px);
+  min-width: 0;
+  min-height: clamp(148px, 12vw, 178px);
+  background: var(--paper);
+  overflow: hidden;
+  isolation: isolate;
+}
+.honour::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  opacity: .25;
+  background: radial-gradient(currentColor .5px, transparent .85px) 0 0 / 4px 4px;
+  color: color-mix(in srgb, var(--pigment) 65%, transparent);
+  mask-image: linear-gradient(110deg, black, transparent 55%);
+  pointer-events: none;
+}
+.champion { --pigment: var(--yn-track-amber); border-color: color-mix(in srgb, var(--pigment) 55%, var(--yn-color-border)); }
+.champion::after {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid color-mix(in srgb, var(--pigment) 32%, transparent);
+  border-radius: calc(var(--yn-radius-lg) - 4px);
+  pointer-events: none;
+  content: '';
+}
+.silver { --pigment: var(--yn-track-sky); }
+.bronze { --pigment: var(--yn-track-clay); }
+.medallion { display: grid; flex: 0 0 auto; place-items: center; }
+.crest { display: block; width: clamp(72px, 7.5vw, 110px); height: auto; }
+.winners { display: grid; width: 100%; min-width: 0; gap: 12px; }
+.winner { display: grid; justify-items: start; gap: 7px; min-width: 0; }
+.winner + .winner { padding-block-start: 12px; border-block-start: 1px solid var(--yn-color-border); }
+.team { font: 500 clamp(19px, 1.8vw, 26px) / 1.22 var(--yn-font-serif); margin: 0; overflow-wrap: anywhere; }
+.points { font: 550 clamp(27px, 2.85vw, 42px) / 1 var(--yn-font-mono); letter-spacing: -.065em; overflow-wrap: anywhere; }
+.marks { display: flex; gap: 15px; margin-block-start: 2px; }
+.tally { display: inline-flex; align-items: center; gap: 5px; font: 500 var(--yn-font-xs) / 1.25 var(--yn-font-mono); color: var(--yn-color-muted); }
+@media (min-width: 601px) and (max-width: 900px) {
+  .honour { flex-direction: column; align-items: start; gap: 8px; }
+  .crest { width: 64px; }
+}
+@media (max-width: 600px) {
+  .podium { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .honour { flex-direction: column; align-items: start; min-height: 0; gap: 8px; }
+  .podium[data-places='3'] .champion, .podium[data-places='1'] .honour {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+  }
+  .crest { width: 55px; }
+  .champion .crest { width: 79px; }
+  .winner { gap: 4px; }
+  .team { font-size: 18px; }
+  .marks { margin-top: 3px; gap: 11px; }
+}

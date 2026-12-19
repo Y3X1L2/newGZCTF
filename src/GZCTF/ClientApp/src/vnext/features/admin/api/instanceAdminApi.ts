@@ -7,10 +7,10 @@ import type {
   LegacyContainerInstance,
   LegacyContainerInstancePage,
   NodeResourceItem,
-  NodeResourcePage,
   NodeSummary,
 } from './contracts'
 import { nodeAdminApi } from './nodeAdminApi'
+import { readAllPages } from './readAllPages'
 import { runtimeJsonClient, type RuntimeJsonClient } from './runtimeJsonClient'
 
 function isLegacyContainer(value: unknown): value is LegacyContainerInstance {
@@ -41,20 +41,13 @@ export function createInstanceAdminApi(
   resourceApi: InstanceNodeResourceApi = nodeAdminApi
 ) {
   async function loadNodeResources(node: NodeSummary, status: 'active' | 'history') {
-    const first = await resourceApi.resources(node.id, { status, page: 1, pageSize: 50 })
-    const pages = Math.max(1, Math.ceil(first.total / first.pageSize))
-    const additional: NodeResourcePage[] = []
-    for (let page = 2; page <= pages; page += 1) {
-      additional.push(await resourceApi.resources(node.id, { status, page, pageSize: 50 }))
-    }
-    return [first, ...additional].flatMap((result) =>
-      result.items.map<GlobalInstanceItem>((item) => ({
-        ...item,
-        entry: externalEntryHref(item.entry),
-        nodeId: node.id,
-        nodeName: node.name,
-      }))
-    )
+    const items = await readAllPages((page) => resourceApi.resources(node.id, { status, page, pageSize: 50 }))
+    return items.map<GlobalInstanceItem>((item) => ({
+      ...item,
+      entry: externalEntryHref(item.entry),
+      nodeId: node.id,
+      nodeName: node.name,
+    }))
   }
 
   async function legacyInventory(): Promise<GlobalInstanceInventory> {
@@ -100,7 +93,7 @@ export function createInstanceAdminApi(
       source: 'legacy-containers',
       items: items.sort((left, right) => right.startedAt - left.startedAt),
       totalNodes: 0,
-      loadedNodes: 0,
+      loadedNodeIds: [],
       failures: [],
       collectedAt: Date.now(),
     }
@@ -109,9 +102,6 @@ export function createInstanceAdminApi(
   return {
     async listContainers() {
       return parseLegacyContainers(await client.get('/api/admin/instances'))
-    },
-    async destroyContainer(containerGuid: string) {
-      await client.delete(`/api/admin/instances/${containerGuid}`)
     },
     async destroy(resource: NodeResourceItem) {
       if (resource.kind === 'container') {
@@ -141,15 +131,16 @@ export function createInstanceAdminApi(
           nodeName: result.node.name,
           message: result.error instanceof Error ? result.error.message : '节点资源读取失败。',
         }))
-      const loadedNodes = selectedNodes.length - failures.length
+      const loadedNodeIds = results.filter((result) => !result.error).map(({ node }) => node.id)
 
-      if (status === 'active' && selectedNodes.length > 0 && loadedNodes === 0) return legacyInventory()
+      if (!nodeId && status === 'active' && selectedNodes.length > 0 && loadedNodeIds.length === 0)
+        return legacyInventory()
 
       return {
         source: 'node-resources' as const,
         items: results.flatMap((result) => result.items).sort((left, right) => right.startedAt - left.startedAt),
         totalNodes: selectedNodes.length,
-        loadedNodes,
+        loadedNodeIds,
         failures,
         collectedAt: Date.now(),
       }

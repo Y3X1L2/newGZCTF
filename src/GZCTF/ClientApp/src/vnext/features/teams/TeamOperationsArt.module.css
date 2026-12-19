@@ -1,0 +1,17 @@
+.plate {
+  --team-art-paper: var(--yn-art-map-paper);
+  --team-art-cover: var(--yn-art-map-cover);
+  --team-art-edge: var(--yn-art-map-edge);
+  --team-art-chart: var(--yn-art-map-chart);
+  --team-art-slip: var(--yn-art-map-slip);
+  --team-art-ink: var(--yn-art-map-ink);
+  --team-art-blue: var(--yn-art-map-blue);
+  --team-art-flag: var(--yn-art-map-flag);
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.paperTexture {
+  mix-blend-mode: overlay;
+}

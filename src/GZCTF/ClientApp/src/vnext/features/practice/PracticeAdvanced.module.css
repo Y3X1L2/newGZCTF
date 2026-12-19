@@ -1,0 +1,26 @@
+.trigger[data-active] { background: var(--yn-color-surface-stone); }
+.trigger[data-active]::after {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--yn-color-seal);
+  content: '';
+}
+.fields { display: grid; gap: var(--yn-space-5); }
+.group { min-width: 0; padding: 0; margin: 0; border: 0; }
+.legend { padding: 0; margin-bottom: var(--yn-space-2); font-weight: 600; }
+.hint { margin-inline-start: var(--yn-space-3); font-size: var(--yn-font-sm); font-weight: 400; color: var(--yn-color-muted); }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--yn-space-2); }
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--yn-space-2);
+  min-height: 44px;
+  padding-inline: var(--yn-space-3);
+  border: 1px solid var(--yn-color-border);
+  border-radius: var(--yn-radius-md);
+  cursor: pointer;
+  accent-color: var(--yn-color-text);
+}
+.option:hover, .option:has(:checked, :indeterminate) { background: var(--yn-color-surface-muted); border-color: var(--yn-color-border-strong); }
+.option:has(:focus-visible) { outline: 2px solid var(--yn-color-focus); }

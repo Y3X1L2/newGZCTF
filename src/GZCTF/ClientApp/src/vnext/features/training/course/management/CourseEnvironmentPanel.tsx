@@ -1,60 +1,28 @@
-import { Box, Database, HardDriveUpload, PackagePlus, RefreshCw, Server, Trash2, Upload } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { ImageStatus, ImageType, OSType, TrainingCourseImageTemplateModel, TrainingCourseModel } from '@Api'
-import { TextField } from '../../../../shared/FormControls'
+import { Database, HardDriveUpload, PackagePlus, Trash2, Upload } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { TrainingCourseImageTemplateModel } from '@Api'
+import { DataTable, RefreshButton, ToolbarGroup } from '../../../../shared'
 import { ActionButton, InlineFeedback } from '../../../../shared/Interaction'
 import { DataState, StatusPill } from '../../../../shared/Primitives'
+import { FilterBar, IconButton, SearchInput } from '../../../../shared/Toolbar'
 import { errorMessage } from '../../../../shared/errors'
-import { useTrainingAdminImageTemplates } from '../../admin/trainingAdminApi'
-import { CourseRegistrySummary, courseEnvironmentApi } from '../../api/courseEnvironmentApi'
+import { imageOsLabel, imageStatusMeta, imageTypeLabel } from '../../../admin/shared/imageDisplay'
+import { TableIdentity } from '../../../admin/shared/TableIdentity'
+import { useCourseRegistry, courseEnvironmentApi } from '../../api/courseEnvironmentApi'
+import { useTrainingAdminImageTemplates } from '../../api/trainingAdminApi'
 import { formatFileSize, formatTrainingDate } from '../../training'
-import {
-  CourseEnvironmentDialog,
-  CourseEnvironmentDialogs,
-  CourseEnvironmentFeedback,
-} from './CourseEnvironmentDialogs'
-import styles from './CourseEnvironmentPanel.module.css'
-import { CourseManagementPanelHeader } from './CourseManagementPanelHeader'
+import type { ManagedCourse } from '../courseRoutes'
+import { CourseEnvironmentDialog, EnvironmentTemplateDialog } from './CourseEnvironmentDialogs'
+import styles from './CourseManagement.module.css'
 
-function imageTypeLabel(type?: ImageType) {
-  if (type === ImageType.Docker) return 'Docker'
-  if (type === ImageType.Qcow2) return 'QCOW2'
-  if (type === ImageType.Ova) return 'OVA'
-  if (type === ImageType.Vmdk) return 'VMDK'
-  return '未知格式'
-}
-
-function statusInfo(status?: ImageStatus) {
-  if (status === ImageStatus.Ready) return { label: '就绪', tone: 'success' as const }
-  if (status === ImageStatus.Importing) return { label: '导入中', tone: 'info' as const }
-  if (status === ImageStatus.Error) return { label: '异常', tone: 'warning' as const }
-  return { label: '删除中', tone: 'neutral' as const }
-}
-
-export function CourseEnvironmentPanel({ course }: { course: TrainingCourseModel }) {
-  const courseId = course.id ?? 0
+export function CourseEnvironmentPanel({ course }: { course: ManagedCourse }) {
+  const courseId = course.id
   const templatesRequest = useTrainingAdminImageTemplates(courseId, Boolean(course.canEdit && courseId))
-  const [registry, setRegistry] = useState<CourseRegistrySummary | null>(null)
+  const registry = useCourseRegistry(courseId)
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<CourseEnvironmentDialog>(null)
+  const [dialog, setDialog] = useState<CourseEnvironmentDialog | null>(null)
   const [detaching, setDetaching] = useState(false)
-  const [feedback, setFeedback] = useState<CourseEnvironmentFeedback | null>(null)
-
-  useEffect(() => {
-    if (!course.canEdit || !courseId) return
-    let cancelled = false
-    void courseEnvironmentApi
-      .registry(courseId)
-      .then((data) => {
-        if (!cancelled) setRegistry(data)
-      })
-      .catch(() => {
-        if (!cancelled) setRegistry(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [course.canEdit, courseId])
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
 
   const templates = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase('zh-CN')
@@ -85,97 +53,115 @@ export function CourseEnvironmentPanel({ course }: { course: TrainingCourseModel
 
   return (
     <section className={styles.panel}>
-      <CourseManagementPanelHeader
-        actions={
-          <>
-            <ActionButton icon={<PackagePlus size={16} />} onClick={() => setDialog('register')} type="button">
-              注册 Docker
-            </ActionButton>
-            <ActionButton icon={<Upload size={16} />} onClick={() => setDialog('docker')} type="button">
-              上传 Docker 包
-            </ActionButton>
-            <ActionButton icon={<HardDriveUpload size={16} />} onClick={() => setDialog('vm')} type="button">
-              上传 VM
-            </ActionButton>
-            <ActionButton icon={<Database size={16} />} onClick={() => setDialog('local')} type="button">
-              服务器导入
-            </ActionButton>
-          </>
-        }
-        eyebrow="COURSE ENVIRONMENTS"
-        title="环境模板"
-      />
+      <ToolbarGroup>
+        <ActionButton icon={<PackagePlus size={16} />} onClick={() => setDialog('register')} type="button">
+          注册 Docker
+        </ActionButton>
+        <ActionButton icon={<Upload size={16} />} onClick={() => setDialog('docker')} type="button">
+          上传 Docker 包
+        </ActionButton>
+        <ActionButton icon={<HardDriveUpload size={16} />} onClick={() => setDialog('vm')} type="button">
+          上传 VM
+        </ActionButton>
+        <ActionButton icon={<Database size={16} />} onClick={() => setDialog('local')} type="button">
+          服务器导入
+        </ActionButton>
+      </ToolbarGroup>
       <div className={styles.registryBar}>
-        {registry?.enabled ? (
-          <span>{registry.address ?? '镜像仓库'}{registry.namespace ? `/${registry.namespace}` : ''}</span>
+        {registry.error ? (
+          <span>镜像仓库状态读取失败。</span>
+        ) : registry.isLoading ? (
+          <span>正在读取镜像仓库状态</span>
+        ) : registry.data?.enabled ? (
+          <span>
+            {registry.data.address ?? '镜像仓库'}
+            {registry.data.namespace ? `/${registry.data.namespace}` : ''}
+          </span>
         ) : (
           <span>未检测到可用的镜像仓库，注册和上传 Docker 镜像可能失败。</span>
         )}
-        <ActionButton icon={<RefreshCw size={15} />} onClick={() => templatesRequest.mutate()} type="button">
-          刷新
-        </ActionButton>
+        <RefreshButton onRefresh={() => Promise.all([templatesRequest.mutate(), registry.mutate()])} />
       </div>
       {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      <TextField
-        label="搜索课程模板"
-        onValueChange={setQuery}
-        placeholder="名称、镜像地址、Hash 或编号"
-        value={query}
-      />
+      <FilterBar>
+        <SearchInput
+          label="搜索课程模板"
+          onValueChange={setQuery}
+          placeholder="名称、镜像地址、Hash 或编号"
+          value={query}
+        />
+      </FilterBar>
       {!templatesRequest.data && !templatesRequest.error ? (
         <DataState loading title="环境模板加载中" />
       ) : templatesRequest.error ? (
         <DataState description="请稍后刷新重试。" title="环境模板加载失败" />
-      ) : templates.length ? (
-        <div className={styles.templateGrid}>
-          {templates.map((template) => {
-            const state = statusInfo(template.status)
-            return (
-              <article key={template.id}>
-                <header>
-                  <span className={styles.templateIcon}>
-                    {template.imageType === ImageType.Docker ? <Box size={19} /> : <Server size={19} />}
-                  </span>
-                  <div>
-                    <strong>{template.name || `模板 ${template.id}`}</strong>
-                    <small>
-                      #{template.id} · {imageTypeLabel(template.imageType)} ·{' '}
-                      {template.osType === OSType.Windows ? 'Windows' : 'Linux'}
-                    </small>
-                  </div>
-                  <StatusPill tone={state.tone}>{state.label}</StatusPill>
-                </header>
-                <p>{template.description || template.registryUrl || template.imageHash || '暂无模板说明。'}</p>
-                {template.errorMessage ? <InlineFeedback tone="danger">{template.errorMessage}</InlineFeedback> : null}
-                <footer>
-                  <span>
-                    {formatFileSize(template.fileSize)} · {formatTrainingDate(template.uploadedAt)}
-                  </span>
-                  <button
-                    aria-label="解除课程模板"
-                    disabled={detaching}
-                    onClick={() => void detach(template)}
-                    title="从当前课程解除"
-                    type="button"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </footer>
-              </article>
-            )
-          })}
-        </div>
       ) : (
-        <DataState description="请注册或上传镜像。" title="暂无课程环境模板" />
+        <DataTable
+          caption="课程环境模板"
+          rows={templates}
+          rowKey={(item) => item.id!}
+          emptyTitle={query ? '没有符合条件的模板' : '暂无课程环境模板'}
+          columns={[
+            {
+              id: 'name',
+              header: '模板',
+              render: (item) => (
+                <TableIdentity
+                  title={item.name || '模板 ' + item.id}
+                  detail={item.errorMessage || item.description || item.registryUrl || item.imageHash}
+                />
+              ),
+            },
+            {
+              id: 'type',
+              header: '格式',
+              visibility: 'tablet',
+              render: (item) =>
+                imageTypeLabel(item.imageType) + ' · ' + imageOsLabel(item.osType),
+            },
+            { id: 'size', header: '大小', visibility: 'desktop', render: (item) => formatFileSize(item.fileSize) },
+            {
+              id: 'time',
+              header: '添加时间',
+              visibility: 'desktop',
+              render: (item) => formatTrainingDate(item.uploadedAt),
+            },
+            {
+              id: 'status',
+              header: '状态',
+              width: 'compact',
+              render: (item) => {
+                const status = imageStatusMeta(item.status)
+                return <StatusPill tone={status.tone}>{status.label}</StatusPill>
+              },
+            },
+            {
+              id: 'actions',
+              header: '操作',
+              width: 'compact',
+              align: 'right',
+              render: (item) => (
+                <IconButton size="sm" label="解除课程模板" disabled={detaching} onClick={() => void detach(item)}>
+                  <Trash2 size={16} />
+                </IconButton>
+              ),
+            },
+          ]}
+        />
       )}
 
-      <CourseEnvironmentDialogs
-        courseId={courseId}
-        dialog={dialog}
-        onChanged={templatesRequest.mutate}
-        onClose={() => setDialog(null)}
-        onFeedback={setFeedback}
-      />
+      {dialog && (
+        <EnvironmentTemplateDialog
+          courseId={courseId}
+          dialog={dialog}
+          onSaved={(message) => {
+            setDialog(null)
+            setFeedback({ tone: 'success', message })
+            void templatesRequest.mutate()
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </section>
   )
 }

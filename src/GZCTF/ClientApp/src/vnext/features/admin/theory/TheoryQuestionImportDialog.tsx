@@ -1,6 +1,7 @@
+import { TableIdentity } from '../shared/TableIdentity'
 import { useEffect, useMemo, useState } from 'react'
 import { TheoryQuestionBankItemModel } from '@Api'
-import { FileField, SelectField, TextAreaField, TextField } from '../../../shared/FormControls'
+import { FileField, PopoverField, TextAreaField, TextField } from '../../../shared/FormControls'
 import { ActionButton, InlineFeedback, VNextDialog } from '../../../shared/Interaction'
 import {
   buildTheoryQuestionImportPlan,
@@ -9,8 +10,9 @@ import {
   TheoryImportDuplicateStrategy,
   theoryQuestionTypeLabel,
 } from '../../theory/questionModel'
-import { theoryAdminApi } from '../api'
-import styles from './TheoryQuestionImportDialog.module.css'
+import type { TheoryCommands } from './useTheoryAdmin'
+import { DataTable } from '../../../shared'
+import layout from '../shared/EditorLayout.module.css'
 
 const strategyLabels: Record<TheoryImportDuplicateStrategy, string> = {
   skip: '跳过重复题目',
@@ -19,15 +21,17 @@ const strategyLabels: Record<TheoryImportDuplicateStrategy, string> = {
 }
 
 export function TheoryQuestionImportDialog({
+  commands,
   existing,
   onClose,
   onCompleted,
   onRefresh,
   open,
 }: {
+  commands: TheoryCommands
   existing: TheoryQuestionBankItemModel[]
   onClose: () => void
-  onCompleted: (message: string) => Promise<void>
+  onCompleted: (message: string) => void
   onRefresh: () => Promise<unknown>
   open: boolean
 }) {
@@ -35,6 +39,7 @@ export function TheoryQuestionImportDialog({
   const [defaultBank, setDefaultBank] = useState(DEFAULT_THEORY_BANK)
   const [strategy, setStrategy] = useState<TheoryImportDuplicateStrategy>('skip')
   const [parsed, setParsed] = useState<ReturnType<typeof inspectTheoryQuestionJson> | null>(null)
+  const [reading, setReading] = useState(false)
   const [running, setRunning] = useState(false)
   const [completed, setCompleted] = useState(0)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -74,14 +79,14 @@ export function TheoryQuestionImportDialog({
     try {
       for (const item of actionable) {
         if (item.action === 'update' && item.existingId) {
-          await theoryAdminApi.updateQuestion(item.existingId, item.question)
+          await commands.updateQuestion(item.existingId, item.question)
         } else {
-          await theoryAdminApi.createQuestion(item.question)
+          await commands.createQuestion(item.question)
         }
         applied += 1
         setCompleted(applied)
       }
-      await onCompleted(`题库导入完成：新增 ${plan.createCount}，覆盖 ${plan.updateCount}，跳过 ${plan.skipCount}。`)
+      onCompleted(`题库导入完成：新增 ${plan.createCount}，覆盖 ${plan.updateCount}，跳过 ${plan.skipCount}。`)
       onClose()
     } catch {
       await onRefresh()
@@ -93,12 +98,13 @@ export function TheoryQuestionImportDialog({
 
   return (
     <VNextDialog
-      eyebrow="IMPORT THEORY JSON"
+      closeDisabled={running || reading}
       footer={
         <>
-          <ActionButton disabled={running} onClick={onClose} type="button">取消</ActionButton>
+          <ActionButton disabled={running || reading} onClick={onClose} type="button">取消</ActionButton>
+          {plan && <ActionButton disabled={running} onClick={() => setParsed(null)}>返回修改</ActionButton>}
           {!plan ? (
-            <ActionButton disabled={running || !jsonText.trim()} onClick={parse} tone="primary" type="button">解析预览</ActionButton>
+            <ActionButton disabled={reading || !jsonText.trim()} onClick={parse} tone="primary" type="button">解析预览</ActionButton>
           ) : (
             <ActionButton disabled={running || !actionable.length} onClick={() => runImport()} tone="primary" type="button">
               {running ? `正在写入 ${completed}/${actionable.length}` : `执行 ${actionable.length} 个写入`}
@@ -111,62 +117,56 @@ export function TheoryQuestionImportDialog({
       title="JSON 批量导入"
       wide
     >
-      <div className={styles.form}>
-        <InlineFeedback tone="danger">导入中断时，已成功写入的记录会保留。</InlineFeedback>
+      <div className={layout.stack} inert={running || reading}>
         {feedback ? <InlineFeedback tone="danger">{feedback}</InlineFeedback> : null}
-        <div className={styles.fieldGrid}>
-          <TextField label="默认题库名称" maxLength={128} onValueChange={(value) => { setDefaultBank(value); setParsed(null) }} value={defaultBank} />
-          <SelectField label="重复题目策略" onValueChange={(value) => setStrategy(value as TheoryImportDuplicateStrategy)} value={strategy}>
-            {Object.entries(strategyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </SelectField>
-        </div>
-        <FileField
-          accept="application/json,.json"
-          hint="最大 2 MB"
-          label="选择 JSON 文件"
-          onChange={(file) => {
-            if (!file) return
-            if (file.size > 2 * 1024 * 1024) {
-              setFeedback('JSON 文件不能超过 2 MB。')
-              return
-            }
-            void file.text().then((text) => {
-              setJsonText(text)
-              setParsed(null)
-              setFeedback(null)
-            })
-          }}
-        />
-        <TextAreaField
-          label="题库 JSON"
-          onValueChange={(value) => { setJsonText(value); setParsed(null); setFeedback(null) }}
-          placeholder='{"questions":[{"type":"SingleChoice","bankName":"Web","title":"题干","options":["A","B"],"answerIndexes":[0],"tags":["HTTP"]}]}'
-          rows={14}
-          value={jsonText}
-        />
-        {parsed ? (
-          <section className={styles.preview}>
-            <header>
-              <strong>解析结果</strong>
-              <span>有效 {parsed.questions.length} · 错误 {parsed.issues.length}</span>
-            </header>
-            {plan ? <p>新增 {plan.createCount}，覆盖 {plan.updateCount}，跳过 {plan.skipCount}。</p> : null}
-            {parsed.issues.slice(0, 20).map((issue, index) => (
-              <div data-tone="danger" key={`${issue.index}-${index}`}>
-                <span>{issue.index === null ? '文件' : `第 ${issue.index + 1} 题`}</span>
-                <strong>{issue.message}</strong>
-              </div>
+        {plan ? (
+          <>
+            <strong>新增 {plan.createCount} · 覆盖 {plan.updateCount} · 跳过 {plan.skipCount}</strong>
+            <span>导入中断时，已成功写入的记录会保留。</span>
+            <DataTable caption="导入预览" rows={plan.items.slice(0, 20)} rowKey={row => row.index}
+              columns={[
+                { id: 'title', header: '题目', render: row => <TableIdentity title={row.question.title}
+                  detail={theoryQuestionTypeLabel(row.question.type) + ' · ' + row.question.bankName} /> },
+                { id: 'action', header: '处理方式', width: 'compact',
+                  render: row => ({ create: '新增', update: '覆盖', skip: '跳过' })[row.action] },
+              ]} />
+            {plan.items.length > 20 && <small>预览前 20 条，统计包含全部记录。</small>}
+          </>
+        ) : (
+          <>
+            <div className={layout.pair}>
+              <TextField label="默认题库名称" maxLength={128} onValueChange={setDefaultBank} value={defaultBank} />
+              <PopoverField label="重复题目策略" onChange={value => setStrategy(value as TheoryImportDuplicateStrategy)}
+                options={Object.entries(strategyLabels).map(([value, label]) => ({ value, label }))} value={strategy} />
+            </div>
+            <FileField accept="application/json,.json" label="选择 JSON 文件" hint="最大 2 MB，也可以直接粘贴文本。"
+              onChange={async file => {
+                if (!file) return
+                setParsed(null)
+                setJsonText('')
+                if (file.size > 2 * 1024 * 1024) {
+                  setFeedback('JSON 文件不能超过 2 MB。')
+                  return
+                }
+                setReading(true)
+                try {
+                  setJsonText(await file.text())
+                  setFeedback(null)
+                } catch {
+                  setFeedback('文件无法读取，请重新选择。')
+                } finally {
+                  setReading(false)
+                }
+              }} />
+            <TextAreaField label="题库 JSON" rows={10} value={jsonText}
+              onValueChange={value => { setJsonText(value); setParsed(null); setFeedback(null) }}
+              placeholder='{"questions":[{"type":"SingleChoice","title":"题干","options":["A","B"],"answerIndexes":[0]}]}' />
+            {parsed?.issues.slice(0, 20).map((issue, index) => (
+              <span key={index}>{issue.index === null ? '文件' : '第 ' + (issue.index + 1) + ' 题'} · {issue.message}</span>
             ))}
-            {plan?.items.slice(0, 20).map((item) => (
-              <div key={`${item.index}-${item.question.title}`}>
-                <span>{item.index + 1}. {theoryQuestionTypeLabel(item.question.type)}</span>
-                <strong>{item.question.title}</strong>
-                <em data-action={item.action}>{item.action === 'create' ? '新增' : item.action === 'update' ? '覆盖' : '跳过'}</em>
-              </div>
-            ))}
-            {(parsed.issues.length > 20 || (plan?.items.length ?? 0) > 20) ? <small>预览前 20 条，统计包含全部记录。</small> : null}
-          </section>
-        ) : null}
+            {parsed && parsed.issues.length > 20 && <small>仅显示前 20 条错误。</small>}
+          </>
+        )}
       </div>
     </VNextDialog>
   )

@@ -4,9 +4,10 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useConfig } from '@Hooks/useConfig'
 import { RegisterStatus } from '@Api'
 import { PasswordField, TextField } from '../../shared/FormControls'
+import { ActionButton } from '../../shared/Interaction'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
 import { useCurrentAccount } from '../account/useCurrentAccount'
-import { AuthForm, AuthSubmitButton, AuthTextLink } from './AuthForm'
+import { AuthForm, AuthTextLink } from './AuthForm'
 import { AuthMessage, AuthPanel } from './AuthShell'
 import { authApi } from './api/authApi'
 import { CaptchaField, CaptchaHandle } from './CaptchaField'
@@ -64,7 +65,6 @@ export function RegisterPage() {
     return (
       <AuthPanel
         description="当前平台未开放自主注册，请通过统一身份门户进入或联系管理员创建账户。"
-        eyebrow="REGISTRATION CLOSED"
         footer={<AuthTextLink to="/account/login">返回登录</AuthTextLink>}
         title="暂不开放注册"
       >
@@ -75,7 +75,6 @@ export function RegisterPage() {
 
   return (
     <AuthPanel
-      eyebrow="CREATE ACCOUNT"
       footer={
         <span>
           已有账户？ <AuthTextLink to={`/account/login?returnUrl=${encodeURIComponent(returnUrl)}`}>返回登录</AuthTextLink>
@@ -125,10 +124,9 @@ export function RegisterPage() {
           value={confirmation}
         />
         <CaptchaField action="register" disabled={action.pending} ref={captchaRef} />
-        <AuthSubmitButton pending={action.pending}>
-          <UserPlus aria-hidden="true" size={17} />
+        <ActionButton icon={<UserPlus aria-hidden="true" size={17} />} loading={action.pending} shape="pill" tone="primary" type="submit">
           创建账户
-        </AuthSubmitButton>
+        </ActionButton>
       </AuthForm>
     </AuthPanel>
   )

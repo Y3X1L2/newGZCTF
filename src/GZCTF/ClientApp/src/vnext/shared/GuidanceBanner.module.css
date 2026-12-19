@@ -1,0 +1,45 @@
+.banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'copy sketch' 'actions sketch';
+  align-items: center;
+  gap: 0 clamp(20px, 4vw, 60px);
+  padding: clamp(20px, 2.2vw, 26px) clamp(22px, 3vw, 36px);
+}
+
+.copy {
+  grid-area: copy;
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--yn-space-2);
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yn-space-2);
+  margin-top: var(--yn-space-4);
+}
+
+.sketch {
+  grid-area: sketch;
+  width: 80px;
+  height: 80px;
+}
+
+.banner[data-illustration='paper-plane'] .sketch {
+  width: 84px;
+  height: 84px;
+}
+
+@media (width < 640px) {
+  .banner { grid-template-areas: 'copy sketch' 'actions actions'; }
+  .banner[data-illustration='writing-note'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'copy' 'actions';
+  }
+  .banner[data-illustration='writing-note'] .sketch { display: none; }
+}

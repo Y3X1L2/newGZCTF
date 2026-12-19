@@ -9,7 +9,7 @@ import {
 describe('AWDP service form', () => {
   it('blocks invalid required and numeric values', () => {
     const draft = { ...emptyAwdpServiceDraft(), exposePort: 70_000, totalRounds: 0 }
-    expect(validateAwdpService(draft)).toEqual(
+    expect(validateAwdpService(draft).map(issue => issue.message)).toEqual(
       expect.arrayContaining([
         '服务名称不能为空。',
         '容器镜像不能为空。',
@@ -17,6 +17,11 @@ describe('AWDP service form', () => {
         '总轮数必须为大于 0 的整数。',
       ])
     )
+  })
+
+  it('locates a blank numeric field by section without parsing translated messages', () => {
+    const draft = { ...emptyAwdpServiceDraft(), name: 'A', imageName: 'demo', patchPoints: NaN, totalRounds: 0 }
+    expect(validateAwdpService(draft).map(issue => issue.section)).toEqual(['score', 'round'])
   })
 
   it('allows saving a draft while reporting missing checker and exploit scripts', () => {

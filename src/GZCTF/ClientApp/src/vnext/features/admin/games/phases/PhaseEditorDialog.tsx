@@ -4,7 +4,7 @@ import { TextField, ToggleField } from '../../../../shared/FormControls'
 import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
 import { errorMessage } from '../../../../shared/errors'
 import { AdminGamePhase, gameOperationsAdminApi } from '../../api'
-import styles from '../GameOperations.module.css'
+import layout from '../../shared/EditorLayout.module.css'
 import { toLocalDateTimeInput } from '../gamePresentation'
 import {
   emptyPhaseEditorDraft,
@@ -62,7 +62,6 @@ export function PhaseEditorDialog({
   return (
     <VNextDialog
       description="阶段时间必须位于比赛时间内，且不能与其他阶段重叠。"
-      eyebrow="GAME PHASE"
       footer={
         <>
           <ActionButton disabled={saving} onClick={onClose} type="button">取消</ActionButton>
@@ -73,10 +72,10 @@ export function PhaseEditorDialog({
       open={open}
       title={phase ? `编辑 ${phase.name}` : '新建比赛阶段'}
     >
-      <div className={styles.formStack}>
+      <div className={layout.stack}>
         {feedback ? <InlineFeedback tone="danger">{feedback}</InlineFeedback> : null}
         <TextField label="阶段名称" maxLength={256} onValueChange={(value) => setDraft((current) => ({ ...current, name: value }))} required value={draft.name} />
-        <div className={styles.fieldGrid}>
+        <div className={layout.pair}>
           <TextField label="开始时间" min={toLocalDateTimeInput(game.start)} onValueChange={(value) => setDraft((current) => ({ ...current, start: value }))} required type="datetime-local" value={draft.start} />
           <TextField label="结束时间" max={toLocalDateTimeInput(game.end)} min={draft.start} onValueChange={(value) => setDraft((current) => ({ ...current, end: value }))} required type="datetime-local" value={draft.end} />
         </div>

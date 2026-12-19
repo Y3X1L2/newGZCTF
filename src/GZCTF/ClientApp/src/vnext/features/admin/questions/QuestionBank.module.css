@@ -1,0 +1,23 @@
+.page {
+  --yn-compact-header-padding: 0;
+  --yn-search-filter-width: clamp(132px, 16%, 216px);
+}
+
+.bankColumn {
+  width: 21%;
+}
+
+.titleColumn { width: 100%; }
+
+@media (min-width: 761px) {
+  .titleColumn { width: 32%; }
+}
+
+.metadata { white-space: nowrap; }
+
+.embedded {
+  composes: page;
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-5);
+}

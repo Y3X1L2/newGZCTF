@@ -1,0 +1,13 @@
+.theme {
+  --track-accent: var(--yn-track-oat);
+  --track-tint: color-mix(in srgb, var(--track-accent) 10%, var(--yn-color-surface));
+  --track-ink: color-mix(in srgb, var(--track-accent) 86%, var(--yn-color-text));
+  --yn-line-tile-background: color-mix(in srgb, var(--track-accent) 19%, var(--yn-color-surface-muted));
+}
+
+.theme[data-track='all'] { --track-accent: var(--yn-color-text-secondary); }
+.theme[data-track='sage'] { --track-accent: var(--yn-track-sage); }
+.theme[data-track='amber'] { --track-accent: var(--yn-track-amber); }
+.theme[data-track='clay'] { --track-accent: var(--yn-track-clay); }
+.theme[data-track='violet'] { --track-accent: var(--yn-track-violet); }
+.theme[data-track='sky'] { --track-accent: var(--yn-track-sky); }

@@ -1,6 +1,7 @@
 import { ActionIcon, SegmentedControl, Switch } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Activity, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Activity } from 'lucide-react'
+import { RefreshButton } from '../../../../../shared/Interaction'
 import { useWorkspaceApi, type Asset, type Network, type Schema } from '../../api/client'
 import { Empty, ErrorMessage, Loading } from '../../foundation/Feedback'
 import { MetricChart } from '../../foundation/MetricChart'
@@ -86,18 +87,11 @@ export default function ObservationWorkspace({
             checked={live}
             onChange={(event) => setLive(event.currentTarget.checked)}
           />
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            aria-label="刷新资源数据"
-            loading={query.isFetching || snapshot.isFetching}
-            onClick={() => {
-              void query.refetch()
-              void snapshot.refetch()
-            }}
-          >
-            <RefreshCw size={16} />
-          </ActionIcon>
+          <RefreshButton
+            iconOnly size="sm" label="刷新资源数据"
+            disabled={query.isFetching || snapshot.isFetching}
+            onRefresh={() => Promise.all([query.refetch(), snapshot.refetch()])}
+          />
         </div>
       </header>
       <ErrorMessage error={query.error ?? snapshot.error} />

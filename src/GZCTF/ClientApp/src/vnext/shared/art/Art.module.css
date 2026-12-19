@@ -1,0 +1,188 @@
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mono {
+  font-family: var(--yn-font-mono);
+}
+
+.pre {
+  font-family: var(--yn-font-mono);
+  white-space: pre;
+}
+
+.hand {
+  font-family: var(--yn-font-hand);
+  font-weight: 700;
+}
+
+.display {
+  font-family: var(--yn-font-display);
+  font-weight: 650;
+}
+
+.serif {
+  font-family: var(--yn-font-serif);
+}
+
+
+/* 正片叠底：孔版套色与纸张颗粒。 */
+.multiply {
+  mix-blend-mode: multiply;
+}
+
+.screen {
+  mix-blend-mode: screen;
+}
+
+/* ---------- 小组件手绘图标（spot.tsx / spotIcons.tsx） ---------- */
+
+.spot {
+  --spot-ink: var(--yn-spot-ink);
+  --spot-field: var(--yn-spot-sand);
+  --spot-badge: var(--yn-spot-sand-badge);
+  --spot-accent: var(--yn-spot-sand-accent);
+}
+
+.spot[data-palette='peach'] {
+  --spot-field: var(--yn-spot-peach);
+  --spot-badge: var(--yn-spot-peach-badge);
+  --spot-accent: var(--yn-spot-peach-accent);
+}
+
+.spot[data-palette='lavender'] {
+  --spot-field: var(--yn-spot-lavender);
+  --spot-badge: var(--yn-spot-lavender-badge);
+  --spot-accent: var(--yn-spot-lavender-accent);
+}
+
+.spot[data-palette='sage'] {
+  --spot-field: var(--yn-spot-sage);
+  --spot-badge: var(--yn-spot-sage-badge);
+  --spot-accent: var(--yn-spot-sage-accent);
+}
+
+.spot[data-palette='sky'] {
+  --spot-field: var(--yn-spot-sky);
+  --spot-badge: var(--yn-spot-sky-badge);
+  --spot-accent: var(--yn-spot-sky-accent);
+}
+
+.spotField {
+  fill: var(--spot-field);
+}
+
+.spotBadge {
+  fill: var(--spot-badge);
+}
+
+/* 没有色底的小图标：日间用色底颜色做徽章，夜间用浅色徽章，保证在卡片上都看得清。 */
+.spotChip {
+  fill: var(--spot-field);
+}
+
+:global(:root[data-yinyu-theme='dark']) .spotChip {
+  fill: var(--spot-badge);
+}
+
+.spotInk,
+.spotAccent,
+.spotPaperFill {
+  stroke-width: 1.5px;
+}
+
+.spotFine,
+.spotGlare {
+  stroke-width: 1.1px;
+}
+
+.spotInk {
+  fill: none;
+  stroke: var(--spot-ink);
+}
+
+.spotAccent {
+  fill: var(--spot-accent);
+  stroke: var(--spot-ink);
+}
+
+.spotInkFill {
+  fill: var(--spot-ink);
+}
+
+.spotPaperFill {
+  fill: var(--spot-badge);
+  stroke: var(--spot-ink);
+}
+
+.spotGlare {
+  fill: none;
+  stroke: var(--spot-badge);
+}
+
+/* ---------- 线描图块（spot.tsx LineSpot / lineSpotIcons.tsx） ---------- */
+
+.lineSpot {
+  display: block;
+  overflow: visible;
+  color: inherit;
+}
+
+/* 非缩放笔画必须设在绘制线段的元素上，不能从外层图组继承。 */
+.lineInk,
+.lineFine,
+.lineHatch,
+.spotInk,
+.spotAccent,
+.spotPaperFill,
+.spotGlare {
+  vector-effect: non-scaling-stroke;
+}
+
+.lineInk {
+  stroke-width: 1.5px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.lineFine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1px;
+}
+
+.lineHatch {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.72;
+  stroke-width: 1px;
+}
+
+.lineTone {
+  fill: currentColor;
+  fill-opacity: 0.14;
+  stroke: none;
+}
+
+.lineDot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.lineTile {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  background: var(--yn-line-tile-background, var(--spot-field));
+  color: var(--yn-color-text);
+}
+
+.lineTileIcon {
+  width: auto;
+  height: var(--yn-line-tile-icon-height, 40%);
+  max-width: 100%;
+}

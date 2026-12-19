@@ -172,15 +172,10 @@ function parseDetail(value: unknown): DeploymentTaskDetail {
 export function createDeploymentQueueAdminApi(client: RuntimeJsonClient = runtimeJsonClient) {
   let resolvedContract: DeploymentQueueContract | null = null
 
-  const candidates = () => {
-    if (resolvedContract) {
-      return [
-        resolvedContract,
-        resolvedContract === 'deployment-targets' ? 'deployment-queue' : 'deployment-targets',
-      ] as const
-    }
-    return ['deployment-targets', 'deployment-queue'] as const
-  }
+  const candidates = () =>
+    resolvedContract === 'deployment-targets'
+      ? (['deployment-targets', 'deployment-queue'] as const)
+      : (['deployment-queue', 'deployment-targets'] as const)
 
   async function list(query: DeploymentTaskQuery = {}) {
     const pageSize = query.pageSize ?? 20

@@ -4,12 +4,10 @@ import { FileField } from '../../../shared/FormControls'
 import { ActionButton, InlineFeedback, VNextDialog } from '../../../shared/Interaction'
 import { errorMessage } from '../../../shared/errors'
 import { gameAdminApi } from '../api'
+import { AdminFact } from '../shared/AdminFact'
+import layout from '../shared/EditorLayout.module.css'
+import { formatBytes } from '../shared/adminFormat'
 import { validateGameImportFile } from './gamePresentation'
-import styles from './GameDialogs.module.css'
-
-function fileSize(value: number) {
-  return value >= 1024 * 1024 ? `${(value / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(value / 1024)} KB`
-}
 
 export function GameImportDialog({
   open,
@@ -61,12 +59,20 @@ export function GameImportDialog({
 
   return (
     <VNextDialog
-      description="当前服务器会直接执行导入；确认前请核对文件来自可信的赛事导出包。"
-      eyebrow="GAME PACKAGE"
+      closeDisabled={saving}
+      description="导入会立即生效，请确认比赛包来源可信。"
       footer={
         <>
-          <ActionButton disabled={saving} onClick={onClose} type="button">取消</ActionButton>
-          <ActionButton disabled={saving || !file || issues.length > 0} icon={<Upload size={16} />} onClick={() => submit()} tone="primary" type="button">
+          <ActionButton disabled={saving} onClick={onClose} type="button">
+            取消
+          </ActionButton>
+          <ActionButton
+            disabled={saving || !file || issues.length > 0}
+            icon={<Upload size={16} />}
+            onClick={() => submit()}
+            tone="primary"
+            type="button"
+          >
             {saving ? `正在导入${progress ? ` ${progress}%` : ''}` : '确认导入'}
           </ActionButton>
         </>
@@ -75,14 +81,19 @@ export function GameImportDialog({
       open={open}
       title="导入比赛"
     >
-      <div className={styles.stack}>
+      <div className={layout.stack}>
         {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
-        <FileField accept=".zip,application/zip,application/x-zip-compressed" label="比赛 ZIP 包" onChange={setFile} />
+        <FileField
+          file={file}
+          disabled={saving}
+          accept=".zip,application/zip,application/x-zip-compressed"
+          label="比赛 ZIP 包"
+          onChange={setFile}
+        />
         {file ? (
-          <dl className={styles.summaryGrid}>
-            <div><dt>文件名</dt><dd>{file.name}</dd></div>
-            <div><dt>大小</dt><dd>{fileSize(file.size)}</dd></div>
-            <div><dt>类型</dt><dd>{file.type || '未知'}</dd></div>
+          <dl className={layout.facts}>
+            <AdminFact label="大小" value={formatBytes(file.size)} />
+            <AdminFact label="类型" value={file.type || '未知'} />
           </dl>
         ) : null}
         {issues.length ? <InlineFeedback tone="danger">{issues[0]}</InlineFeedback> : null}

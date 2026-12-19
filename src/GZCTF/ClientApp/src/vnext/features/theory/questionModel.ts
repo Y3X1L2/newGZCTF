@@ -150,9 +150,11 @@ function parseRawQuestion(raw: unknown, defaultBank: string) {
     type === TheoryQuestionType.TrueFalse
       ? ['正确', '错误']
       : Array.isArray(item.options ?? item.choices)
-        ? ((item.options ?? item.choices) as unknown[]).map(String).map((option) => option.trim()).filter(Boolean)
+        ? ((item.options ?? item.choices) as unknown[]).map(option => String(option ?? '').trim())
         : []
   if (type !== TheoryQuestionType.TrueFalse && options.length < 2) throw new Error('选择题至少需要两个有效选项。')
+
+  if (options.some(option => !option)) throw new Error('选项内容不能为空。')
 
   const answerValue =
     item.answerIndexes ?? item.answerIndex ?? item.correctIndexes ?? item.correctIndex ?? item.answer
@@ -259,6 +261,10 @@ export function theoryQuestionTypeLabel(type?: TheoryQuestionType) {
   if (type === TheoryQuestionType.TrueFalse) return '判断题'
   return '单选题'
 }
+
+export const theoryTypeOptions = Object.values(TheoryQuestionType).map(value => ({
+  value, label: theoryQuestionTypeLabel(value),
+}))
 
 export function theoryAnswerLabel(question: TheoryQuestionEditModel) {
   return (question.answerIndexes ?? [])

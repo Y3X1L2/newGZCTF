@@ -1,0 +1,31 @@
+.withAvatar {
+  --member-size: 34px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--yn-space-3);
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--yn-space-1);
+  contain: inline-size;
+}
+
+.title,
+.detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.title {
+  color: var(--yn-color-text);
+  font-weight: 600;
+}
+
+.detail {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+}

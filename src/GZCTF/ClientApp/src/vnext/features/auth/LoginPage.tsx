@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useConfig } from '@Hooks/useConfig'
 import { PasswordField, TextField } from '../../shared/FormControls'
+import { ActionButton } from '../../shared/Interaction'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
 import { useCurrentAccount } from '../account/useCurrentAccount'
-import { AuthDivider, AuthForm, AuthSecondaryButton, AuthSubmitButton, AuthTextLink } from './AuthForm'
+import { AuthDivider, AuthForm, AuthTextLink } from './AuthForm'
 import { AuthMessage, AuthPanel } from './AuthShell'
 import { authApi } from './api/authApi'
 import { CaptchaField, CaptchaHandle } from './CaptchaField'
@@ -69,7 +70,6 @@ export function LoginPage() {
 
   return (
     <AuthPanel
-      eyebrow="ACCOUNT ACCESS"
       footer={
         capabilities.allowRegister ? (
           <span>
@@ -108,20 +108,18 @@ export function LoginPage() {
           {capabilities.passwordRecoveryAvailable ? (
             <AuthTextLink to="/account/recovery">忘记密码</AuthTextLink>
           ) : null}
-          <AuthSubmitButton pending={action.pending}>
-            <KeyRound aria-hidden="true" size={17} />
+          <ActionButton icon={<KeyRound aria-hidden="true" size={17} />} loading={action.pending} shape="pill" tone="primary" type="submit">
             登录
-          </AuthSubmitButton>
+          </ActionButton>
         </AuthForm>
       ) : null}
 
       {portalEntry ? (
         <>
           {capabilities.allowPasswordLogin ? <AuthDivider>统一身份</AuthDivider> : null}
-          <AuthSecondaryButton onClick={() => window.location.assign(portalEntry)}>
-            <ExternalLink aria-hidden="true" size={17} />
+          <ActionButton icon={<ExternalLink aria-hidden="true" size={17} />} onClick={() => window.location.assign(portalEntry)} shape="pill" type="button">
             统一身份认证
-          </AuthSecondaryButton>
+          </ActionButton>
         </>
       ) : null}
     </AuthPanel>

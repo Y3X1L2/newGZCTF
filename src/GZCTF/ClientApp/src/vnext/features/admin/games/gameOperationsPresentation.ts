@@ -1,4 +1,4 @@
-import { GameNotice, ParticipationInfoModel, ParticipationStatus } from '@Api'
+import { type Division, GameNotice, ParticipationInfoModel, ParticipationStatus } from '@Api'
 import type { AdminStatusTone } from '../shared/AdminWorkbench'
 
 export function participationStatusMeta(status: ParticipationStatus) {
@@ -10,6 +10,14 @@ export function participationStatusMeta(status: ParticipationStatus) {
     [ParticipationStatus.Unsubmitted]: { label: '未提交', tone: 'neutral' },
   }
   return values[status]
+}
+
+export const participationOptions = Object.values(ParticipationStatus).map(value => ({
+  value, label: participationStatusMeta(value).label,
+}))
+
+export function divisionOptions(divisions: Division[] = []) {
+  return divisions.map(item => ({ value: String(item.id), label: item.name }))
 }
 
 export function participationSearchText(participation: ParticipationInfoModel) {

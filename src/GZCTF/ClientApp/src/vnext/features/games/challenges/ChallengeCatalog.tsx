@@ -1,138 +1,113 @@
-import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
-import { ChangeEvent, useMemo, useState } from 'react'
-import { ChallengeInfo, SubmissionType } from '@Api'
-import styles from './ChallengeCatalog.module.css'
-import { categoryMeta } from './challengeCategories'
+import { motion, useReducedMotion } from 'motion/react'
+import type { ChallengeInfo } from '@Api'
+import { DataState, FilterBar, SearchInput, SegmentedControl, segmentedItemClassName } from '../../../shared'
+import accessibility from '../../../shared/Accessibility.module.css'
+import { ChallengeTicket } from './ChallengeTicket'
+import { ChallengeTrackNavigator } from './ChallengeTrackNavigator'
+import styles from './ChallengesPage.module.css'
+import { categoryLabel } from './challengeCategories'
+import { type ChallengeGroup, type ChallengeStatus, trackCode } from './challengeTracks'
 
-export interface ChallengeGroup {
-  category: string
-  challenges: ChallengeInfo[]
-}
+export type { ChallengeGroup, ChallengeStatus } from './challengeTracks'
+
+const filters = [
+  ['all', '全部'],
+  ['unsolved', '未解出'],
+  ['solved', '已解出'],
+] as const
 
 export function ChallengeCatalog({
   groups,
-  selectedId,
-  solvedTypes,
+  completedIds,
+  category,
+  status,
   query,
-  hideSolved,
+  knownFeatures,
+  onCategoryChange,
+  onStatusChange,
   onQueryChange,
-  onHideSolvedChange,
   onSelect,
-  onMobileClose,
 }: {
   groups: ChallengeGroup[]
-  selectedId: number | null
-  solvedTypes: Map<number, SubmissionType>
+  completedIds: Set<number>
+  category: string | null
+  status: ChallengeStatus
   query: string
-  hideSolved: boolean
+  knownFeatures?: ReadonlyMap<number, string[]>
+  onCategoryChange: (category: string | null) => void
+  onStatusChange: (status: ChallengeStatus) => void
   onQueryChange: (value: string) => void
-  onHideSolvedChange: (value: boolean) => void
-  onSelect: (challenge: ChallengeInfo) => void
-  onMobileClose: () => void
+  onSelect: (challenge: ChallengeInfo, button: HTMLButtonElement) => void
 }) {
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
-
-  const normalizedQuery = query.trim().toLocaleLowerCase('zh-CN')
-  const visibleGroups = useMemo(
-    () =>
-      groups
-        .map((group) => ({
-          ...group,
-          challenges: group.challenges.filter((challenge) => {
-            const solvedType = solvedTypes.get(challenge.id)
-            const solved = solvedType !== undefined && solvedType !== SubmissionType.Unaccepted
-            if (hideSolved && solved) return false
-            if (!normalizedQuery) return true
-            return challenge.title.toLocaleLowerCase('zh-CN').includes(normalizedQuery)
-          }),
-        }))
-        .filter((group) => group.challenges.length > 0),
-    [groups, hideSolved, normalizedQuery, solvedTypes]
-  )
-
-  const effectiveExpanded = normalizedQuery ? new Set(visibleGroups.map((group) => group.category)) : expanded
-
-  const toggleCategory = (category: string) => {
-    setExpanded((current) => {
-      const next = new Set(current)
-      if (next.has(category)) next.delete(category)
-      else next.add(category)
-      return next
+  const reduceMotion = useReducedMotion()
+  const selected = category ? trackCode(category) : null
+  const keyword = query.trim().toLowerCase()
+  const tickets = groups
+    .filter((group) => !selected || trackCode(group.category) === selected)
+    .flatMap((group) => group.challenges.map((item) => ({ item, subject: item.category || group.category })))
+    .filter(({ item, subject }) => {
+      const statusMatches = status === 'all' || completedIds.has(item.id) === (status === 'solved')
+      return statusMatches && `${item.title} ${subject} ${categoryLabel(subject)}`.toLowerCase().includes(keyword)
     })
-  }
-
-  const onSearchChange = (event: ChangeEvent<HTMLInputElement>) => onQueryChange(event.currentTarget.value)
 
   return (
-    <div className={styles.catalog}>
-      <header className={styles.catalogHeader}>
-        <div>
-          <span>CHALLENGE INDEX</span>
-          <strong>题目列表</strong>
-        </div>
-        <button aria-label="关闭题目列表" className={styles.mobileClose} onClick={onMobileClose} type="button">
-          <X size={18} />
-        </button>
-      </header>
-
-      <div className={styles.catalogControls}>
-        <label className={styles.searchBox}>
-          <Search size={16} />
-          <input aria-label="搜索题目" onChange={onSearchChange} placeholder="搜索题目" type="search" value={query} />
-        </label>
-        <label className={styles.hideSolved}>
-          <input
-            checked={hideSolved}
-            onChange={(event) => onHideSolvedChange(event.currentTarget.checked)}
-            type="checkbox"
-          />
-          <span>隐藏已解题目</span>
-        </label>
-      </div>
-
-      <div className={styles.groupList}>
-        {visibleGroups.map((group) => {
-          const meta = categoryMeta(group.category)
-          const Icon = meta.icon
-          const open = effectiveExpanded.has(group.category)
-          return (
-            <section className={styles.challengeGroup} key={group.category}>
+    <div className={styles.workspaceLayout}>
+      <ChallengeTrackNavigator
+        groups={groups}
+        completedIds={completedIds}
+        category={selected}
+        onCategoryChange={onCategoryChange}
+      />
+      <section aria-label="赛题选盘" className={styles.catalog}>
+        <FilterBar className={styles.toolbar}>
+          <SegmentedControl aria-label="攻克状态" activeKey={status} role="group" size="sm">
+            {filters.map(([value, label]) => (
               <button
-                aria-expanded={open}
-                className={styles.categoryRow}
-                onClick={() => toggleCategory(group.category)}
+                aria-pressed={status === value}
+                className={segmentedItemClassName}
+                key={value}
+                onClick={() => onStatusChange(value)}
                 type="button"
               >
-                {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                <Icon size={16} />
-                <strong>{meta.label}</strong>
-                <span>{group.challenges.length}</span>
+                {label}
               </button>
-              {open ? (
-                <div className={styles.challengeGroupBody}>
-                  {group.challenges.map((challenge) => {
-                    const solvedType = solvedTypes.get(challenge.id)
-                    const solved = solvedType !== undefined && solvedType !== SubmissionType.Unaccepted
-                    return (
-                      <button
-                        className={challenge.id === selectedId ? styles.challengeRowActive : styles.challengeRow}
-                        key={challenge.id}
-                        onClick={() => onSelect(challenge)}
-                        type="button"
-                      >
-                        <span className={styles.challengeName}>{challenge.title}</span>
-                        <span className={styles.challengeScore}>{challenge.score}</span>
-                        {solved ? <Check aria-label="已解" className={styles.solvedIcon} size={15} /> : null}
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : null}
-            </section>
-          )
-        })}
-        {!visibleGroups.length ? <div className={styles.emptyCatalog}>没有符合条件的题目。</div> : null}
-      </div>
+            ))}
+          </SegmentedControl>
+          <SearchInput
+            className={styles.search}
+            label="搜索赛题"
+            size="sm"
+            value={query}
+            onValueChange={onQueryChange}
+          />
+        </FilterBar>
+        <span aria-live="polite" className={accessibility.srOnly}>
+          共 {tickets.length} 题
+        </span>
+        {tickets.length ? (
+          <ul aria-label="赛题封套" className={styles.tickets}>
+            {tickets.map(({ item, subject }) => (
+              <motion.li
+                className={styles.slot}
+                key={`${selected}:${status}:${keyword}:${item.id}`}
+                initial={reduceMotion ? false : { opacity: 0.3, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
+              >
+                <ChallengeTicket
+                  item={item}
+                  category={subject}
+                  solved={completedIds.has(item.id)}
+                  features={knownFeatures?.get(item.id)}
+                  onSelect={onSelect}
+                />
+              </motion.li>
+            ))}
+          </ul>
+        ) : (
+          <DataState title="没有符合条件的赛题" description="可以切换学科方向、攻克状态或搜索词。" />
+        )}
+      </section>
     </div>
   )
 }

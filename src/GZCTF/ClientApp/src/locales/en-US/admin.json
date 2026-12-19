@@ -839,7 +839,7 @@
     "search": "Search logs on this page",
     "search_placeholder": "Page events, objects, messages or error codes",
     "identity": "Filter page by actor or IP",
-    "identity_placeholder": "Actor / IP on this page",
+    "identity_placeholder": "Actor / IP",
     "all_levels": "All severities",
     "all_results": "All results",
     "result_filter": "Filter results on this page",

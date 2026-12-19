@@ -1,10 +1,7 @@
-.empty {
-  min-height: 1px;
-}
-
 .turnstile {
   min-height: 65px;
-  overflow: hidden;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .turnstile[data-disabled] {
@@ -18,7 +15,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--yn-space-3);
-  padding: 10px 12px;
+  padding: var(--yn-space-2) var(--yn-space-3);
   border: 1px solid var(--yn-color-border);
   border-radius: var(--yn-radius-md);
   background: var(--yn-color-surface-muted);
@@ -30,11 +27,8 @@
   height: 32px;
   place-items: center;
   border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-pill);
   color: var(--yn-color-muted);
-}
-
-.powIcon[data-loading] svg {
-  animation: pow-pulse 900ms var(--yn-ease-standard) infinite alternate;
 }
 
 .powIcon[data-complete] {
@@ -42,50 +36,37 @@
   color: var(--yn-color-brand-strong);
 }
 
-.pow > span:nth-child(2) {
+.copy {
   display: grid;
   min-width: 0;
   gap: 3px;
 }
 
-.pow strong {
+.title {
   font-size: var(--yn-font-sm);
 }
 
-.pow small {
-  overflow: hidden;
+.detail {
   color: var(--yn-color-muted);
-  font-family: var(--yn-font-mono);
   font-size: var(--yn-font-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.pow button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--yn-radius-sm);
-  background: transparent;
-  color: var(--yn-color-text-secondary);
-  cursor: pointer;
+.detail[data-numeric] {
+  font-family: var(--yn-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.pow button:hover {
-  background: var(--yn-color-canvas-raised);
+@media (prefers-reduced-motion: no-preference) {
+  .powIcon[data-loading] {
+    animation: pow-pulse 900ms var(--yn-ease-standard) infinite alternate;
+  }
 }
 
 @keyframes pow-pulse {
   from {
-    opacity: 0.45;
-    transform: scale(0.92);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
+    opacity: 0.6;
+    transform: scale(0.94);
   }
 }

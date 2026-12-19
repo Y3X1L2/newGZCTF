@@ -76,6 +76,7 @@ describe('TheoryExamWorkbench review mode', () => {
     fireEvent.click(screen.getByRole('button', { name: '仅看错题 (2)' }))
 
     await waitFor(() => expect(screen.getByText('错误题')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: '错误题' })).toHaveFocus())
     expect(screen.getByText('回答错误')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'AA' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'BB' })).not.toBeChecked()

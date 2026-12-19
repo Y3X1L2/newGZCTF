@@ -85,8 +85,14 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export function useAdminExercises(search = '', page = 1, pageSize = 20) {
-  return useSWR<ExerciseCatalogPageDto>([MANAGEMENT_LIST, search, page, pageSize], () => exerciseAdminApi.list(search, page, pageSize), {
+interface ExerciseFilters {
+  category?: string
+  difficulty?: string
+  tag?: string
+}
+
+export function useAdminExercises(search = '', page = 1, pageSize = 20, filters: ExerciseFilters = {}) {
+  return useSWR<ExerciseCatalogPageDto>([MANAGEMENT_LIST, search, page, pageSize, filters], () => exerciseAdminApi.list(search, page, pageSize, filters), {
     revalidateOnFocus: false,
   })
 }
@@ -99,9 +105,12 @@ export async function uploadExerciseAsset(file: File) {
 }
 
 export const exerciseAdminApi = {
-  list(search = '', page = 1, pageSize = 20) {
+  list(search = '', page = 1, pageSize = 20, filters: ExerciseFilters = {}) {
     const params = new URLSearchParams({ Page: String(page), PageSize: String(pageSize) })
     if (search.trim()) params.set('Search', search.trim())
+    if (filters.category) params.set('Categories', filters.category)
+    if (filters.difficulty) params.set('Difficulties', filters.difficulty)
+    if (filters.tag) params.set('Tags', filters.tag)
     return requestJson<ExerciseCatalogPageDto>(`${MANAGEMENT_LIST}?${params}`)
   },
   detail(id: number) {

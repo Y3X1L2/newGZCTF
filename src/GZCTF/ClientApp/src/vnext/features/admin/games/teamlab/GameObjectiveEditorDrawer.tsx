@@ -1,9 +1,10 @@
 import { Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { PasswordField, SelectField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
+import { ChoiceControl, NumericField, PasswordField, PopoverField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
 import { ActionButton, VNextDrawer } from '../../../../shared/Interaction'
 import type { TeamLabGameAsset } from '../../api/teamlabGameAdminApi'
 import type { GameObjectiveDraft } from './gameObjectiveModel'
+import layout from '../../shared/EditorLayout.module.css'
 import styles from './TeamLabGame.module.css'
 
 export function GameObjectiveEditorDrawer({
@@ -51,22 +52,28 @@ export function GameObjectiveEditorDrawer({
       title={draft?.title || '配置得分目标'}
     >
       {draft ? (
-        <div className={styles.objectiveForm}>
-          <div className={styles.objectiveFormGrid}>
-            <SelectField label="绑定资产" onValueChange={(assetKey) => update({ assetKey })} required value={draft.assetKey}>
-              <option value="">请选择资产</option>
-              {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-            </SelectField>
+        <div className={layout.stack}>
+          <div className={layout.pair}>
+            <PopoverField
+              label="绑定资产"
+              onChange={assetKey => update({ assetKey })}
+              required
+              value={draft.assetKey}
+              options={[
+                { value: '', label: '请选择资产' },
+                ...assets.map(asset => ({ value: asset.id, label: asset.name })),
+              ]}
+            />
           </div>
           <TextField label="标题" maxLength={128} onValueChange={(title) => update({ title })} required value={draft.title} />
           <TextAreaField label="说明" maxLength={1024} onValueChange={(description) => update({ description: description || null })} value={draft.description ?? ''} />
-          <div className={styles.objectiveFormGrid}>
+          <div className={layout.pair}>
             <TextField label="分类" maxLength={64} onValueChange={(category) => update({ category })} required value={draft.category} />
-            <TextField label="分数" min={0} onValueChange={(value) => update({ score: Number(value) })} required type="number" value={draft.score} />
-            <TextField label="最大提交次数" min={0} onValueChange={(value) => update({ maxAttempts: Number(value) })} required type="number" value={draft.maxAttempts} />
+            <NumericField label="分数" onValueChange={(value) => update({ score: Number(value) })} placeholder="0" value={draft.score || ''} />
+            <NumericField label="最大提交次数" onValueChange={(value) => update({ maxAttempts: Number(value) })} placeholder="0" value={draft.maxAttempts || ''} />
           </div>
 
-          <div className={styles.objectiveToggleGroup}>
+          <div className={layout.stack}>
             <ToggleField checked={draft.dynamic} label="动态 Flag" onChange={(dynamic) => update({ dynamic })} />
             <ToggleField checked={draft.visible} label="选手可见" onChange={(visible) => update({ visible })} />
             <ToggleField checked={draft.checkpoint} label="关键检查点" onChange={(checkpoint) => update({ checkpoint })} />
@@ -93,12 +100,12 @@ export function GameObjectiveEditorDrawer({
           )}
 
           <fieldset className={styles.prerequisiteFieldset}>
-            <legend>前置目标</legend>
+            <legend className={layout.note}>前置目标</legend>
             {objectives.filter((item) => item.clientId !== draft.clientId).length ? (
               <div className={styles.prerequisiteList}>
                 {objectives.filter((item) => item.clientId !== draft.clientId).map((item) => (
-                  <label key={item.clientId}>
-                    <input
+                  <label key={item.clientId} className={styles.choice}>
+                    <ChoiceControl
                       checked={draft.prerequisiteKeys.includes(item.key)}
                       onChange={(event) => update({
                         prerequisiteKeys: event.currentTarget.checked
@@ -111,7 +118,7 @@ export function GameObjectiveEditorDrawer({
                   </label>
                 ))}
               </div>
-            ) : <p className={styles.objectiveMuted}>暂无可选前置目标</p>}
+            ) : <p className={layout.note}>暂无可选前置目标</p>}
           </fieldset>
         </div>
       ) : null}

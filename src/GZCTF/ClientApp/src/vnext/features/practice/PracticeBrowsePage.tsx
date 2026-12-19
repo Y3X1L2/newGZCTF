@@ -1,316 +1,164 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
-import { Check, ChevronDown, Search, Star, Tag } from 'lucide-react'
-import { useExercisePage } from './api/practiceApi'
-import { CatalogPagination } from '../../shared/CatalogPagination'
-import { useCatalogPagination } from '../../shared/useCatalogPagination'
-import { useCurrentAccount } from '../account/useCurrentAccount'
+import { Grid2X2, List } from 'lucide-react'
+import { useLocation } from 'react-router'
+import {
+  ActionButton,
+  ActionLink,
+  DataState,
+  FilterBar,
+  HairlineList,
+  KnowledgeSearch,
+  PageShell,
+  PaginationBar,
+  SegmentedControl,
+  segmentedItemClassName,
+  SplitWorkspace,
+  ToolbarGroup,
+} from '../../shared'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
-import { DataState, PageHeading } from '../../shared/Primitives'
-import styles from './PracticePage.module.css'
+import styles from './PracticeCatalog.module.css'
+import { PracticeIndex } from './PracticeIndex'
+import { exerciseKnowledge, publicTags } from './exerciseKnowledge'
+import { PracticeAdvanced } from './PracticeAdvanced'
+import { isUnauthorized } from './api/practiceApi'
+import { usePracticeSheet } from './usePracticeSheet'
+import { PracticeEntry } from './PracticeEntry'
+import { practiceSources, usePracticeCatalog } from './usePracticeCatalog'
 
-const categoryLabels: Record<string, string> = {
-  Web: 'Web', Pwn: 'Pwn', Reverse: 'Reverse', Crypto: 'Crypto',
-  Misc: 'Misc', Forensics: 'Forensics', Mobile: 'Mobile',
-  Blockchain: 'Blockchain', Hardware: 'Hardware', PPC: 'PPC', AI: 'AI',
-  Pentest: 'Pentest', OSINT: 'OSINT', IR: 'IR',
+/** 未登录时接口返回 401：说明题库需要登录，并给出带回跳地址的登录入口。 */
+function PracticeGuest({ returnUrl }: { returnUrl: string }) {
+  return (
+    <DataState
+      action={
+        <ActionLink shape="pill" to={`/account/login?returnUrl=${encodeURIComponent(returnUrl)}`} tone="primary">
+          登录
+        </ActionLink>
+      }
+      description="练习题库对已登录账户开放。登录后可以按分类和难度挑题，解题进度会计入个人练习统计。"
+      spot="unlock-key"
+      title="登录后查看题库"
+    />
+  )
 }
-
-const difficultyStars: Record<string, number> = {
-  Baby: 1,
-  Trivial: 2,
-  Easy: 3,
-  Normal: 4,
-  Medium: 5,
-  Hard: 7,
-  Expert: 9,
-  Insane: 10,
-}
-const difficultyByStar = [
-  '', 'Baby', 'Trivial', 'Easy', 'Normal', 'Medium', 'Medium', 'Hard', 'Hard', 'Expert', 'Insane',
-]
-const maxDifficultyStars = 10
-const allCategories = Object.keys(categoryLabels)
-const sourceLabels = { Exercise: '练习题目', Game: '比赛题目', Training: '培训习题' } as const
-const statusLabels = { all: '全部', solved: '已攻克', unsolved: '未攻克' } as const
-type ExerciseStatus = keyof typeof statusLabels
 
 export function PracticeBrowsePage() {
-  const { pathname } = useLocation()
-  const isBrowseRoute = pathname.endsWith('/browse')
-  useVNextPageTitle(isBrowseRoute ? '题库浏览' : '自主练习')
-  const [searchParams, setSearchParams] = useSearchParams()
+  const { pathname, search } = useLocation()
+  const title = pathname.endsWith('/browse') ? '题库浏览' : '自主练习'
+  useVNextPageTitle(title)
+  const catalog = usePracticeCatalog()
+  const guest = isUnauthorized(catalog.error)
+  usePracticeSheet(Boolean(catalog.data || catalog.error))
+  const exercises = catalog.data?.items
+  const page = catalog.data?.page ?? catalog.pagination.page
+  const pageCount = Math.ceil((catalog.data?.total ?? 0) / catalog.pagination.pageSize)
 
-  const query = searchParams.get('q') ?? ''
-  const selectedCats = useMemo(() => searchParams.getAll('category'), [searchParams])
-  const selectedDifficultyStars = Math.min(
-    maxDifficultyStars,
-    Math.max(0, Number.parseInt(searchParams.get('difficultyStars') ?? '0', 10) || 0)
-  )
-  const selectedDiffs = useMemo(() => {
-    const legacy = searchParams.getAll('difficulty')
-    if (selectedDifficultyStars === 0) return legacy
-    return [difficultyByStar[selectedDifficultyStars]]
-  }, [searchParams, selectedDifficultyStars])
-  const selectedTags = useMemo(() => searchParams.getAll('tag'), [searchParams])
-  const selectedSources = useMemo(() => searchParams.getAll('source'), [searchParams])
-  const selectedStatus = (searchParams.get('status') as ExerciseStatus | null) ?? 'all'
-  const { isTeacher } = useCurrentAccount()
-
-  const [showFilters, setShowFilters] = useState(true)
-  const [localQuery, setLocalQuery] = useState(query)
-  useEffect(() => setLocalQuery(query), [query])
-  const pagination = useCatalogPagination()
-
-  const filterStr = useMemo(() => {
-    const params = new URLSearchParams()
-    if (query) params.set('Search', query)
-    selectedCats.forEach(c => params.append('Categories', c))
-    selectedDiffs.forEach(d => params.append('Difficulties', d))
-    selectedTags.forEach(tag => params.append('Tags', tag))
-    if (selectedStatus === 'solved' || selectedStatus === 'unsolved') params.set('Solved', String(selectedStatus === 'solved'))
-    if (isTeacher) selectedSources.forEach(source => params.append('Sources', source))
-    return params.toString()
-  }, [query, selectedCats, selectedDiffs, selectedTags, selectedStatus, selectedSources, isTeacher])
-
-  const { data: catalog, error, isValidating } = useExercisePage(filterStr, pagination.page, pagination.pageSize)
-  useCatalogPagination(catalog?.page)
-  const exercises = catalog?.items
-  const allTags = catalog?.tags ?? []
-
-  const updateParam = (key: string, values: string[]) => {
-    const next = new URLSearchParams(searchParams)
-    next.delete('page')
-    next.delete(key)
-    values.forEach(v => next.append(key, v))
-    setSearchParams(next, { replace: true })
-  }
-
-  const toggleCategory = (cat: string) => {
-    const next = selectedCats.includes(cat)
-      ? selectedCats.filter(c => c !== cat)
-      : [...selectedCats, cat]
-    updateParam('category', next)
-  }
-
-  const toggleDifficulty = (stars: number) => {
-    const next = new URLSearchParams(searchParams)
-    next.delete('page')
-    next.delete('difficulty')
-    next.delete('difficultyStars')
-    if (stars > 0) next.set('difficultyStars', String(stars))
-    setSearchParams(next, { replace: true })
-  }
-
-  const toggleTag = (tag: string) => {
-    const next = selectedTags.includes(tag)
-      ? selectedTags.filter(t => t !== tag)
-      : [...selectedTags, tag]
-    updateParam('tag', next)
-  }
-
-  const toggleSource = (source: string) => {
-    const next = selectedSources.includes(source)
-      ? selectedSources.filter(item => item !== source)
-      : [...selectedSources, source]
-    updateParam('source', next)
-  }
-
-  const setStatus = (status: ExerciseStatus) => {
-    const next = new URLSearchParams(searchParams)
-    next.delete('page')
-    if (status === 'all') next.delete('status')
-    else next.set('status', status)
-    setSearchParams(next, { replace: true })
-  }
-
-  const search = (value: string) => {
-    setLocalQuery(value)
-    const next = new URLSearchParams(searchParams)
-    next.delete('page')
-    if (value.trim()) next.set('q', value.trim())
-    else next.delete('q')
-    setSearchParams(next, { replace: true })
+  if (guest) {
+    return (
+      <PageShell>
+        <h1 className={styles.srOnly}>{title}</h1>
+        <PracticeGuest returnUrl={pathname + search} />
+      </PageShell>
+    )
   }
 
   return (
-    <div className={styles.page}>
-      <PageHeading
-        eyebrow="EXERCISE CATALOG"
-        title={isBrowseRoute ? '题库浏览' : '自主练习'}
-      />
-
-      <div className={styles.searchBar}>
-        <Search size={18} />
-        <input
-          className={styles.searchInput}
-          name="practice-catalog-search"
-          placeholder="搜索题目名称或内容..."
-          type="search"
-          value={localQuery}
-          onChange={(e) => search(e.currentTarget.value)}
-        />
-        <button className={styles.filterToggle} onClick={() => setShowFilters(!showFilters)}>
-          <ChevronDown size={16} />
-          筛选
-        </button>
-      </div>
-
-      {showFilters && (
-        <div className={styles.filterPanel}>
-          <div className={styles.filterRow}>
-            <div className={styles.filterGroup}>
-              <span className={styles.filterLabel}>标签</span>
-              <details className={styles.tagDropdown}>
-                <summary className={styles.tagDropdownTrigger}>
-                  <Tag size={14} />
-                  {selectedTags.length ? `${selectedTags.length} 个标签` : '全部标签'}
-                  <ChevronDown size={14} />
-                </summary>
-                <div className={styles.tagDropdownMenu}>
-                  <button
-                    type="button"
-                    className={selectedTags.length === 0 ? styles.tagOptionActive : styles.tagOption}
-                    onClick={() => updateParam('tag', [])}
-                  >
-                    {selectedTags.length === 0 && <Check size={13} />}
-                    <span>全部标签</span>
-                  </button>
-                  {allTags.map(tag => (
-                    <button
-                      type="button"
-                      key={tag}
-                      className={selectedTags.includes(tag) ? styles.tagOptionActive : styles.tagOption}
-                      onClick={() => toggleTag(tag)}
-                    >
-                      {selectedTags.includes(tag) && <Check size={13} />}
-                      <span>{tag}</span>
-                    </button>
-                  ))}
-                </div>
-              </details>
+    <PageShell>
+      <h1 className={styles.srOnly}>{title}</h1>
+      <SplitWorkspace
+        asidePosition="left"
+        asideWidth="narrow"
+        stickyAside={false}
+        mobileAsideFirst
+        className={styles.workspace}
+        aside={<PracticeIndex catalog={catalog} />}
+      >
+        <section className={styles.catalog} aria-label="练习题目">
+          <FilterBar className={styles.toolbar}>
+            <div className={styles.searchGroup}>
+              <KnowledgeSearch
+                label="搜索题目"
+                placeholder="搜索题名或知识点"
+                query={catalog.query}
+                selected={publicTags(catalog.tags).join('、')}
+                options={exerciseKnowledge(catalog.data)}
+                loading={catalog.isValidating}
+                onSearch={catalog.search}
+                onSelect={catalog.selectTag}
+                onClear={catalog.clearTags}
+              />
+              {catalog.filtered && (
+                <ActionButton tone="ghost" size="sm" onClick={catalog.reset}>重置</ActionButton>
+              )}
             </div>
-
-            <div className={styles.filterGroup}>
-              <span className={styles.filterLabel}>难度</span>
-              <div className={styles.starFilter} role="radiogroup" aria-label="难度星级，0 颗星表示不限">
-                {Array.from({ length: maxDifficultyStars }, (_, index) => {
-                  const stars = index + 1
-                  const active = stars <= selectedDifficultyStars
-                  return (
-                  <button
-                    type="button"
-                    key={stars}
-                    className={active ? styles.ratingStarActive : styles.ratingStar}
-                    onClick={() => toggleDifficulty(selectedDifficultyStars === stars ? 0 : stars)}
-                    aria-label={`${stars} 星难度`}
-                    aria-pressed={selectedDifficultyStars === stars}
-                  >
-                    <Star size={18} fill={active ? 'currentColor' : 'none'} />
-                  </button>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.filterGroup}>
-            <span className={styles.filterLabel}>分类</span>
-            <div className={styles.filterChips}>
-              {allCategories.map(cat => (
+            <PracticeAdvanced catalog={catalog} />
+            <ToolbarGroup align="end">
+              {catalog.data && !catalog.error && (
+                <span aria-live="polite" className={styles.resultCount}>共 {catalog.data.total.toLocaleString('zh-CN')} 道题目</span>
+              )}
+              <SegmentedControl activeKey={catalog.view} aria-label="题目显示方式" role="group" size="sm">
                 <button
+                  aria-pressed={catalog.view === 'list'}
+                  className={segmentedItemClassName}
+                  onClick={() => catalog.setView('list')}
                   type="button"
-                  key={cat}
-                  className={selectedCats.includes(cat) ? styles.chipActive : styles.chip}
-                  onClick={() => toggleCategory(cat)}
                 >
-                  {categoryLabels[cat] ?? cat}
+                  <List aria-hidden size={16} />列表
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.filterGroup}>
-            <span className={styles.filterLabel}>状态</span>
-            <div className={styles.statusOptions} role="radiogroup" aria-label="题目状态">
-              {Object.entries(statusLabels).map(([status, label]) => (
                 <button
+                  aria-pressed={catalog.view === 'grid'}
+                  className={segmentedItemClassName}
+                  onClick={() => catalog.setView('grid')}
                   type="button"
-                  key={status}
-                  className={selectedStatus === status ? styles.chipActive : styles.chip}
-                  onClick={() => setStatus(status as ExerciseStatus)}
-                  aria-pressed={selectedStatus === status}
                 >
-                  {label}
+                  <Grid2X2 aria-hidden size={16} />网格
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {isTeacher && (
-            <div className={styles.filterGroup}>
-              <span className={styles.filterLabel}>题目来源</span>
-              <div className={styles.filterChips}>
-                {Object.entries(sourceLabels).map(([source, label]) => (
-                  <button
-                    key={source}
-                    className={selectedSources.includes(source) ? styles.chipActive : styles.chip}
-                    onClick={() => toggleSource(source)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              </SegmentedControl>
+            </ToolbarGroup>
+          </FilterBar>
+          {catalog.sources.length > 0 && (
+            <div className={styles.source}>
+              来源 · {practiceSources.filter(({ value }) => catalog.sources.includes(value)).map(({ label }) => label).join('、')}
+              <ActionButton tone="ghost" size="sm" onClick={() => catalog.setAdvanced(catalog.difficulties, [])}>清除来源</ActionButton>
             </div>
           )}
-        </div>
-      )}
-
-      {!exercises && !error ? (
-        <DataState loading title="题库加载中" />
-      ) : error ? (
-        <DataState description="练习题库暂时不可用，请稍后刷新。" title="题库加载失败" />
-      ) : exercises?.length ? (
-        <div className={styles.challengeList}>
-          {exercises.map((ex) => (
-            <Link key={ex.id} to={`/practice/challenge/${ex.id}`} className={styles.challengeCard}>
-              <div className={styles.challengeHeader}>
-                <span className={styles.challengeCategory}>{categoryLabels[ex.category as string] ?? ex.category}</span>
-                <span
-                  className={styles.challengeDifficulty}
-                  aria-label={`${difficultyStars[ex.difficulty ?? 'Baby'] ?? 1} 星难度`}
-                  title={`${ex.difficulty ?? 'Baby'} · ${difficultyStars[ex.difficulty ?? 'Baby'] ?? 1} 星`}
-                >
-                  {Array.from({ length: maxDifficultyStars }, (_, index) => (
-                    <Star
-                      key={index}
-                      size={13}
-                      fill={index < (difficultyStars[ex.difficulty ?? 'Baby'] ?? 1) ? 'currentColor' : 'none'}
-                    />
-                  ))}
-                </span>
+          <div aria-busy={catalog.isValidating}>
+            {catalog.error ? (
+              <DataState error={catalog.error} description="练习题库暂时不可用，请稍后刷新。" title="题库加载失败" />
+            ) : !exercises ? (
+              <DataState loading title="题库加载中" />
+            ) : exercises.length === 0 ? (
+              <div role="status">
+                <DataState
+                  spot="scan-sheet"
+                  title="没有符合条件的题目"
+                  action={catalog.filtered && <ActionButton onClick={catalog.reset}>清除筛选</ActionButton>}
+                />
               </div>
-              <h3 className={styles.challengeTitle}>{ex.title}</h3>
-              <div className={styles.challengeMeta}>
-                {ex.tags?.slice(0, 4).map(t => <span key={t} className={styles.tag}>{t}</span>)}
-              </div>
-              <div className={styles.challengeStats}>
-                <span className={ex.solved ? styles.solvedStatus : styles.unsolvedStatus}>
-                  {ex.solved ? '已攻克' : '未攻克'}
-                </span>
-                <span>{ex.acceptedCount ?? 0} 已完成</span>
-                <span>{ex.submissionCount ?? 0} 提交</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className={styles.emptySection}>
-          <span>00</span>
-          <div><strong>没有符合条件的题目</strong><p>调整关键词或筛选条件后重试。</p></div>
-        </div>
-      )}
-      {catalog ? <CatalogPagination page={catalog.page} pageSize={pagination.pageSize} total={catalog.total} disabled={isValidating} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} /> : null}
-    </div>
+            ) : catalog.view === 'list' ? (
+              <HairlineList aria-label="练习题目列表" data-view="list" dimSiblings={false}>
+                {exercises.map((exercise) => (
+                  <PracticeEntry exercise={exercise} grid={false} key={exercise.id} />
+                ))}
+              </HairlineList>
+            ) : (
+              <ul aria-label="练习题目网格" className={styles.entries} data-view="grid">
+                {exercises.map((exercise) => (
+                  <PracticeEntry exercise={exercise} grid key={exercise.id} />
+                ))}
+              </ul>
+            )}
+          </div>
+          {!catalog.error && (
+            <PaginationBar
+              label="题库分页"
+              page={page}
+              pageCount={pageCount}
+              quiet
+              disabled={catalog.isValidating}
+              onPageChange={catalog.pagination.setPage}
+            />
+          )}
+        </section>
+      </SplitWorkspace>
+    </PageShell>
   )
 }

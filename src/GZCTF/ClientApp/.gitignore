@@ -32,3 +32,10 @@ yarn-error.log*
 
 template/swagger*.json
 .eslintcache
+
+.env
+.env.*
+!.env.example
+/test-results/
+/playwright-report/
+*.log

@@ -1,4 +1,5 @@
-import { Radio, RefreshCw, ShieldCheck, Swords, TimerReset } from 'lucide-react'
+import { Radio, ShieldCheck, Swords, TimerReset } from 'lucide-react'
+import { RefreshButton } from '../../../shared'
 import { AwdpScore, AwdpStatus, phaseMeta, remainingPhaseLabel } from '../../awdp/awdpDomain'
 import { AwdpMonitorState } from '../../awdp/useAwdpMonitor'
 import styles from './AwdpWorkspace.module.css'
@@ -43,9 +44,7 @@ export function AwdpStageHeader({
           </span>
           <strong>{remainingPhaseLabel(status, now)}</strong>
           <small>当前阶段剩余</small>
-          <button aria-label="刷新 AWDP 状态" disabled={refreshing} onClick={onRefresh} type="button">
-            <RefreshCw size={17} />
-          </button>
+          <RefreshButton iconOnly label="刷新 AWDP 状态" size="sm" disabled={refreshing} onRefresh={onRefresh} />
         </div>
       </header>
       <section aria-label="AWDP 状态概览" className={styles.metrics}>

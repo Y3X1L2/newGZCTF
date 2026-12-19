@@ -241,7 +241,7 @@
 .accessPanel {
   align-self: start;
   position: sticky;
-  top: calc(var(--yn-context-height) + var(--yn-game-bar-height) + var(--yn-space-4));
+  top: calc(var(--yn-context-height) + var(--yn-space-4));
 }
 
 .accessFacts {

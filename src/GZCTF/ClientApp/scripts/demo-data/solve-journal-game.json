@@ -1,0 +1,177 @@
+{
+  "title": "YINYU 解题手账 · 本地演示赛",
+  "summary": "本地 UI 预览赛，覆盖题目插图、解题时间轴、一血和积分矩阵。",
+  "start": 1794671700799,
+  "end": 1797265020799,
+  "gameType": "Jeopardy",
+  "challenges": [
+    {
+      "id": 1,
+      "title": "01 · 第一枚书签",
+      "category": "Misc",
+      "type": "StaticAttachment",
+      "score": 100,
+      "content": "## 书签背面\n\n书签背面印着英文单词 **BOOKMARK**。把它改成小写，再放进题面的统一答案格式。\n\n答案格式为 `yinyu{<答案>}`。"
+    },
+    {
+      "id": 2,
+      "title": "02 · 纸上的移位",
+      "category": "Crypto",
+      "type": "StaticAttachment",
+      "score": 200,
+      "content": "## 移动三个字母\n\n笔记上记着 `SDSHU`。把每个字母往字母表前移 3 位，得到一个英文单词。\n\n答案格式为 `yinyu{<答案>}`。"
+    },
+    {
+      "id": 3,
+      "title": "03 · 路由明信片",
+      "category": "Web",
+      "type": "StaticAttachment",
+      "score": 250,
+      "content": "## 拆开网址\n\n下载明信片目录，找到编号 `03` 的地址。只读取查询参数 `color` 的值，无需打开网址。\n\n答案格式为 `yinyu{<答案>}`。",
+      "attachment": "route-postcards.csv",
+      "hints": ["先在 CSV 里按编号定位这一行。查询串从问号开始，在井号前结束，各项用 & 分隔。"]
+    },
+    {
+      "id": 4,
+      "title": "04 · 像素档案",
+      "category": "Forensics",
+      "type": "StaticAttachment",
+      "score": 350,
+      "content": "## 识别文件签名\n\n一份导出的文件以 `89 50 4E 47 0D 0A 1A 0A` 开头。根据文件签名写出常用扩展名，去掉前导点。\n\n答案格式为 `yinyu{<答案>}`。"
+    },
+    {
+      "id": 5,
+      "title": "05 · 倒着读的标签",
+      "category": "Reverse",
+      "type": "StaticAttachment",
+      "score": 450,
+      "content": "## 翻转标签\n\n工作台上的标签显示 `licnets`。把字符顺序倒过来，写出原始英文单词。\n\n答案格式为 `yinyu{<答案>}`。"
+    },
+    {
+      "id": 6,
+      "title": "06 · 字节顺序",
+      "category": "Pwn",
+      "type": "StaticAttachment",
+      "score": 550,
+      "content": "## 读一组字节\n\n一个 16 位无符号整数以小端顺序保存为 `34 12`。依通常书写顺序给出它的四位十六进制值。\n\n答案格式为 `yinyu{<答案>}`，省略 0x。"
+    },
+    {
+      "id": 7,
+      "title": "07 · 虚构书展",
+      "category": "OSINT",
+      "type": "StaticAttachment",
+      "score": 650,
+      "content": "## 核对公开展签\n\n本题所有线索都是虚构的。展览目录记录：雾蓝展厅编号 C4，琥珀展厅编号 B7，银灰展厅编号 A2。查找 B7 的英文颜色名。\n\n答案格式为 `yinyu{<答案>}`。"
+    }
+  ],
+  "rankings": [
+    {
+      "id": 2,
+      "name": "纸面研究社",
+      "rank": 1,
+      "score": 1345,
+      "solvedCount": 5,
+      "solvedChallenges": [
+        {
+          "id": 1,
+          "score": 90,
+          "type": "FirstBlood",
+          "time": 1794673023383
+        },
+        {
+          "id": 2,
+          "score": 189,
+          "type": "FirstBlood",
+          "time": 1794673023773
+        },
+        {
+          "id": 3,
+          "score": 248,
+          "type": "FirstBlood",
+          "time": 1794673023816
+        },
+        {
+          "id": 4,
+          "score": 346,
+          "type": "FirstBlood",
+          "time": 1794673023857
+        },
+        {
+          "id": 5,
+          "score": 472,
+          "type": "FirstBlood",
+          "time": 1794673023909
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "黄铜字模",
+      "rank": 2,
+      "score": 609,
+      "solvedCount": 3,
+      "solvedChallenges": [
+        {
+          "id": 1,
+          "score": 87,
+          "type": "ThirdBlood",
+          "time": 1794673024105
+        },
+        {
+          "id": 2,
+          "score": 182,
+          "type": "ThirdBlood",
+          "time": 1794673024147
+        },
+        {
+          "id": 4,
+          "score": 340,
+          "type": "SecondBlood",
+          "time": 1794673024189
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "余墨小组",
+      "rank": 3,
+      "score": 329,
+      "solvedCount": 2,
+      "solvedChallenges": [
+        {
+          "id": 1,
+          "score": 86,
+          "type": "Normal",
+          "time": 1794673024254
+        },
+        {
+          "id": 3,
+          "score": 243,
+          "type": "SecondBlood",
+          "time": 1794673024293
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "墨线工作台",
+      "rank": 4,
+      "score": 274,
+      "solvedCount": 2,
+      "solvedChallenges": [
+        {
+          "id": 1,
+          "score": 89,
+          "type": "SecondBlood",
+          "time": 1794673024006
+        },
+        {
+          "id": 2,
+          "score": 185,
+          "type": "SecondBlood",
+          "time": 1794673024045
+        }
+      ]
+    }
+  ]
+}

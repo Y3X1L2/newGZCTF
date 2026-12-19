@@ -1,335 +1,146 @@
-import { Eye, RefreshCw, Search } from 'lucide-react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
-import { useSWRConfig } from 'swr'
-import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
-import { instanceAdminApi, type GlobalInstanceItem } from '../api'
+import { useState } from 'react'
+import {
+  ActionButton,
+  RefreshButton,
+  DataState,
+  FilterBar,
+  InlineFeedback,
+  PageShell,
+  PopoverSelect,
+  SearchInput,
+} from '../../../shared'
+import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
 import { useAdminNodes } from '../nodes/useAdminNodes'
-import { formatAdminDate } from '../shared/adminFormat'
-import {
-  AdminPageHeader,
-  DataTable,
-  FilterToolbar,
-  MetricItem,
-  MetricStrip,
-  PaginationBar,
-  StatusBadge,
-  ToolbarGroup,
-  type AdminDataColumn,
-} from '../shared/AdminWorkbench'
-import { useAdminQueryState } from '../shared/useAdminQueryState'
-import styles from './AdminInstancesPage.module.css'
+import { AdminSections } from '../shared/AdminSections'
+import { AdminListState, AdminPageHeader } from '../shared/AdminWorkbench'
+import { useAdminLocalPage, useAdminQueryState } from '../shared/useAdminQueryState'
 import { InstanceDetailDrawer } from './InstanceDetailDrawer'
-import {
-  canDestroyInstance,
-  instanceContextLabel,
-  instanceEntryLabel,
-  instanceKindLabel,
-  instanceOwnerLabel,
-  instanceStatusMeta,
-} from './instancePresentation'
+import { InstanceTable } from './InstanceTable'
+import { instanceNeedsAttention, instanceTypeOptions, matchesInstance, resourceKey } from './instancePresentation'
 import { useAdminInstances } from './useAdminInstances'
+import { useInstanceRemoval } from './useInstanceRemoval'
 
-const PAGE_SIZE = 20
-
+const sections = [
+  { id: 'active', label: '运行中' },
+  { id: 'history', label: '历史记录' },
+] as const
 export function AdminInstancesPage() {
-  const queryState = useAdminQueryState(PAGE_SIZE)
-  const nodesRequest = useAdminNodes()
-  const swr = useSWRConfig()
-  const status = queryState.params.get('status') === 'history' ? 'history' : 'active'
-  const nodeId = queryState.params.get('node') || undefined
-  const type = queryState.params.get('type') ?? 'all'
-  const instancesRequest = useAdminInstances(nodesRequest.nodes, nodesRequest.error, { status, nodeId })
-  const [query, setQuery] = useState('')
+  useVNextPageTitle('运行实例')
+  const query = useAdminQueryState()
+  const history = query.params.get('status') === 'history'
+  const attention = !history && query.params.get('attention') === '1'
+  const nodeId = query.params.get('node') || undefined
+  const type = instanceTypeOptions.find((item) => item.value === query.params.get('type'))?.value ?? ''
+  const search = query.params.get('q') ?? ''
+  const keyword = search.trim().toLowerCase()
+  const nodes = useAdminNodes()
+  const request = useAdminInstances(nodes.nodes, nodes.error, { status: history ? 'history' : 'active', nodeId })
+  const { inventory } = request
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [destroyTarget, setDestroyTarget] = useState<GlobalInstanceItem | null>(null)
-  const [destroyPendingKeys, setDestroyPendingKeys] = useState<Set<string>>(() => new Set())
-  const [failure, setFailure] = useState<string | null>(null)
-  const items = instancesRequest.inventory?.items ?? []
-
-  const resourceKey = (instance: GlobalInstanceItem) => `${instance.nodeId}:${instance.kind}:${instance.id}`
-
-  useEffect(() => {
-    if (!instancesRequest.inventory) return
-    setDestroyPendingKeys((current) => {
-      const activeKeys = new Set(instancesRequest.inventory?.items.filter((item) => item.isActive).map(resourceKey))
-      const next = new Set([...current].filter((key) => activeKeys.has(key)))
-      if (next.size === current.size && [...next].every((key) => current.has(key))) return current
-      return next
-    })
-  }, [instancesRequest.inventory])
-
-  const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    return items.filter((instance) => {
-      if (type !== 'all' && instance.kind !== type) return false
-      if (!normalized) return true
-      return [
-        instance.name,
-        instanceOwnerLabel(instance),
-        instanceContextLabel(instance),
-        instance.nodeName,
-        instance.image,
-        instanceEntryLabel(instance),
-      ]
-        .filter(Boolean)
-        .some((value) => value?.toLowerCase().includes(normalized))
-    })
-  }, [items, query, type])
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const page = Math.min(queryState.page, pageCount)
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  const metrics = useMemo(
-    () => ({
-      total: items.length,
-      containers: items.filter((item) => item.kind === 'container').length,
-      vms: items.filter((item) => item.kind === 'vm').length,
-      pentest: items.filter((item) => item.kind === 'pentest').length,
-      teamLab: items.filter((item) => item.kind === 'teamlab').length,
-    }),
-    [items]
+  const items = inventory?.items
+  const selected = items?.find((item) => resourceKey(item) === selectedKey)
+  const page = useAdminLocalPage(
+    items?.filter((item) => (!attention || instanceNeedsAttention(item)) && matchesInstance(item, keyword, type)),
+    query,
+    20
   )
+  const legacy = inventory?.source === 'legacy-containers'
+  const nodeOptions = (nodes.nodes ?? []).map((node) => ({ value: node.id, label: node.name }))
+  const missingNode = nodeId && nodes.nodes && !nodes.nodes.some((node) => node.id === nodeId)
 
-  const columns: AdminDataColumn<GlobalInstanceItem>[] = [
-    {
-      id: 'instance',
-      header: '实例',
-      width: 'wide',
-      render: (instance) => (
-        <div className={styles.instanceName}>
-          <strong>{instance.name}</strong>
-          <small>
-            {instanceKindLabel(instance.kind)} · {instanceOwnerLabel(instance)}
-          </small>
-        </div>
-      ),
-    },
-    {
-      id: 'context',
-      header: '业务上下文',
-      width: 'wide',
-      visibility: 'desktop',
-      render: (instance) => <span className={styles.ellipsis}>{instanceContextLabel(instance)}</span>,
-    },
-    {
-      id: 'node',
-      header: '节点',
-      width: 'medium',
-      render: (instance) => <span className={styles.ellipsis}>{instance.nodeName}</span>,
-    },
-    {
-      id: 'entry',
-      header: '入口',
-      width: 'wide',
-      visibility: 'wide',
-      render: (instance) =>
-        instance.entry?.startsWith('http') ? (
-          <a className={styles.tableLink} href={instance.entry} rel="noopener noreferrer" target="_blank">
-            {instanceEntryLabel(instance)}
-          </a>
-        ) : (
-          <span className={styles.mono}>{instanceEntryLabel(instance)}</span>
-        ),
-    },
-    {
-      id: 'expiry',
-      header: '到期时间',
-      width: 'medium',
-      visibility: 'desktop',
-      render: (instance) => <span className={styles.mono}>{formatAdminDate(instance.expectedStopAt, false)}</span>,
-    },
-    {
-      id: 'status',
-      header: '状态',
-      width: 'compact',
-      render: (instance) => {
-        const meta = instanceStatusMeta(instance)
-        const pending = destroyPendingKeys.has(resourceKey(instance))
-        return (
-          <StatusBadge pulse={instance.isActive} tone={pending ? 'warning' : meta.tone}>
-            {pending ? '销毁确认中' : meta.label}
-          </StatusBadge>
-        )
-      },
-    },
-    {
-      id: 'action',
-      header: '操作',
-      width: 'compact',
-      align: 'right',
-      render: (instance) => (
-        <button
-          aria-label={`查看 ${instance.name}`}
-          className={styles.iconButton}
-          onClick={() => setSelectedKey(resourceKey(instance))}
-          type="button"
-        >
-          <Eye size={16} />
-        </button>
-      ),
-    },
-  ]
-
-  const refresh = async () => {
-    await Promise.all([nodesRequest.mutate(), instancesRequest.mutate()])
+  function refresh() {
+    return Promise.all([nodes.mutate(), request.mutate()])
   }
-
-  const destroy = async () => {
-    if (!destroyTarget) return false
-    const key = resourceKey(destroyTarget)
-    setFailure(null)
-    setDestroyPendingKeys((current) => new Set(current).add(key))
-    try {
-      await instanceAdminApi.destroy(destroyTarget)
-      await Promise.all([
-        instancesRequest.mutate(),
-        nodesRequest.mutate(),
-        swr.mutate(
-          (cacheKey) =>
-            Array.isArray(cacheKey) &&
-            cacheKey[0] === 'vnext:admin:node-resources' &&
-            cacheKey[1] === destroyTarget.nodeId
-        ),
-      ])
-      return true
-    } catch (error) {
-      setDestroyPendingKeys((current) => {
-        const next = new Set(current)
-        next.delete(key)
-        return next
-      })
-      setFailure(error instanceof Error ? error.message : '实例销毁失败。')
-      return false
-    }
-  }
-
-  const selected = items.find((item) => resourceKey(item) === selectedKey) ?? null
-  const historyNeedsNode = status === 'history' && !nodeId
+  const { isPending, remove } = useInstanceRemoval(history ? undefined : inventory, refresh)
 
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
-        actions={
-          <ActionButton icon={<RefreshCw size={16} />} onClick={() => refresh()} type="button">
-            刷新资源
-          </ActionButton>
-        }
-        eyebrow="RUNTIME INVENTORY"
         title="运行实例"
-      />
-
-      <MetricStrip>
-        <MetricItem
-          detail={
-            instancesRequest.inventory?.source === 'legacy-containers'
-              ? '仅传统比赛容器'
-              : `已读取 ${instancesRequest.inventory?.loadedNodes ?? 0}/${instancesRequest.inventory?.totalNodes ?? 0} 个节点`
-          }
-          label={status === 'active' ? '活跃实例' : '历史实例'}
-          tone={metrics.total ? 'success' : 'neutral'}
-          value={metrics.total}
-        />
-        <MetricItem label="Docker" value={metrics.containers} />
-        <MetricItem label="VM" value={metrics.vms} />
-        <MetricItem label="渗透环境" value={metrics.pentest} />
-        <MetricItem label="TeamLab" value={metrics.teamLab} />
-      </MetricStrip>
-
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search aria-hidden="true" size={16} />
-            <input
-              aria-label="搜索运行实例"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)}
-              placeholder="搜索实例、所有者、节点或入口"
-              type="search"
-              value={query}
+        actions={
+          <>
+            <AdminSections
+              label="实例状态范围"
+              sections={sections}
+              section={history ? 'history' : 'active'}
+              onChange={(status) => query.update({ attention: null, status: status === 'active' ? null : status })}
             />
-          </label>
-          <select
-            aria-label="实例状态范围"
-            onChange={(event) => queryState.update({ status: event.currentTarget.value === 'active' ? null : 'history' })}
-            value={status}
-          >
-            <option value="active">运行中</option>
-            <option value="history">历史记录</option>
-          </select>
-          <select
-            aria-label="实例类型"
-            onChange={(event) => queryState.update({ type: event.currentTarget.value === 'all' ? null : event.currentTarget.value })}
-            value={type}
-          >
-            <option value="all">全部类型</option>
-            <option value="container">Docker</option>
-            <option value="vm">VM</option>
-            <option value="pentest">渗透环境</option>
-            <option value="teamlab">TeamLab</option>
-          </select>
-          <select
-            aria-label="所属节点"
-            onChange={(event) => queryState.update({ node: event.currentTarget.value || null })}
-            value={nodeId ?? ''}
-          >
-            <option value="">{status === 'history' ? '请选择节点' : '全部节点'}</option>
-            {(nodesRequest.nodes ?? []).map((node) => (
-              <option key={node.id} value={node.id}>
-                {node.name}
-              </option>
-            ))}
-          </select>
-        </ToolbarGroup>
-      </FilterToolbar>
-
-      {instancesRequest.inventory?.source === 'legacy-containers' ? (
-        <InlineFeedback>降级视图：节点资源接口不可用，当前仅显示传统比赛 Docker 容器。</InlineFeedback>
-      ) : null}
-      {instancesRequest.inventory?.failures.length ? (
-        <InlineFeedback tone="danger">
-          {instancesRequest.inventory.failures.length} 个节点读取失败，当前统计只覆盖已成功读取的节点。
+            <RefreshButton label="刷新资源" onRefresh={refresh} />
+          </>
+        }
+      />
+      <FilterBar layout="search">
+        <SearchInput
+          shape="rounded"
+          label="搜索运行实例"
+          placeholder="搜索实例、所有者、节点或入口"
+          value={search}
+          onValueChange={(q) => query.update({ q }, { replace: true })}
+        />
+        <PopoverSelect
+          label="实例类型"
+          shape="rounded"
+          value={type}
+          options={instanceTypeOptions}
+          onChange={(type) => query.update({ type })}
+        />
+        <PopoverSelect
+          label="所属节点"
+          shape="rounded"
+          value={nodeId ?? ''}
+          options={[{ value: '', label: history ? '请选择节点' : '全部节点' }, ...nodeOptions]}
+          onChange={(node) => query.update({ node })}
+        />
+      </FilterBar>
+      {attention && (
+        <InlineFeedback>
+          仅显示异常或超过预计停止时间仍在运行的实例。
+          <ActionButton tone="ghost" size="sm" onClick={() => query.update({ attention: null })}>
+            查看全部
+          </ActionButton>
         </InlineFeedback>
-      ) : null}
-      {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
-
-      {historyNeedsNode ? (
-        <DataState description="在节点筛选中选择一个节点。" title="选择节点查看历史" />
-      ) : instancesRequest.isLoading || nodesRequest.isLoading ? (
-        <DataState description="正在以受控并发汇总各节点运行资源。" loading title="运行实例加载中" />
-      ) : instancesRequest.error ? (
-        <DataState description="请刷新页面后重试。" title="运行实例加载失败" />
-      ) : (
-        <>
-          <DataTable
-            caption="全域运行实例"
-            columns={columns}
-            emptyDescription="调整状态、类型、节点或关键词后重试。"
-            emptyTitle="没有符合条件的运行实例"
-            onRowClick={(instance) => setSelectedKey(resourceKey(instance))}
-            rowKey={resourceKey}
-            rows={visible}
-          />
-          <PaginationBar onPageChange={queryState.setPage} page={page} pageCount={pageCount} total={filtered.length} />
-        </>
       )}
-
-      <InstanceDetailDrawer
-        destroyPending={selected ? destroyPendingKeys.has(resourceKey(selected)) : false}
-        instance={selected}
-        onClose={() => setSelectedKey(null)}
-        onDestroy={() => selected && canDestroyInstance(selected) && setDestroyTarget(selected)}
-      />
-
-      <VNextConfirmDialog
-        confirmLabel="销毁实例"
-        confirmationText={destroyTarget?.name}
-        description="实例会保留到节点确认终态"
-        message={`将终止 ${destroyTarget ? instanceKindLabel(destroyTarget.kind) : '运行资源'}，并释放节点 ${destroyTarget?.nodeName || '未知'} 上的运行容量。`}
-        onClose={() => setDestroyTarget(null)}
-        onConfirm={destroy}
-        open={Boolean(destroyTarget)}
-        title={`销毁 ${destroyTarget?.name ?? '运行实例'}？`}
-      />
-    </div>
+      {legacy && <InlineFeedback>节点资源不可用，当前仅显示传统比赛容器，无法按节点区分。</InlineFeedback>}
+      {!!inventory?.failures.length && (
+        <InlineFeedback tone="danger">
+          部分节点读取失败，列表未包含{inventory.failures.map((f) => f.nodeName).join('、')}。
+        </InlineFeedback>
+      )}
+      {history && !nodeId && !nodes.error ? (
+        <DataState title="选择节点查看历史" description="在所属节点中选择要查看的节点。" />
+      ) : missingNode ? (
+        <DataState
+          title="所选节点不可用"
+          description="请重新选择节点。"
+          action={<ActionButton onClick={() => query.update({ node: null })}>清除节点筛选</ActionButton>}
+        />
+      ) : (
+        <AdminListState
+          name="运行实例"
+          request={{
+            data: inventory,
+            error: request.error,
+            mutate: refresh,
+          }}
+          pagination={{ page: page.page, pageCount: page.pageCount, onPageChange: query.setPage }}
+        >
+          <InstanceTable
+            items={page.rows}
+            status={history ? 'history' : 'active'}
+            isPending={history ? undefined : isPending}
+            onSelect={setSelectedKey}
+          />
+        </AdminListState>
+      )}
+      {selected && (
+        <InstanceDetailDrawer
+          key={resourceKey(selected)}
+          instance={selected}
+          destroyPending={!history && isPending(selected)}
+          onClose={() => setSelectedKey(null)}
+          onDestroy={history ? undefined : () => remove(selected)}
+        />
+      )}
+    </PageShell>
   )
 }

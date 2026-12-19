@@ -1,28 +1,33 @@
-import { Eye, RefreshCw, Search } from 'lucide-react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
-import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
-import { deploymentQueueAdminApi, type DeploymentTask } from '../api'
+import { useEffect, useState } from 'react'
 import {
-  AdminPageHeader,
+  ActionButton,
+  RefreshButton,
   CursorPaginationBar,
+  DataState,
   DataTable,
-  FilterToolbar,
-  MetricItem,
-  MetricStrip,
+  FilterBar,
+  InlineFeedback,
+  PageShell,
   PaginationBar,
+  PopoverSelect,
+  SearchInput,
   StatusBadge,
-  ToolbarGroup,
-  type AdminDataColumn,
-} from '../shared/AdminWorkbench'
+  VNextConfirmDialog,
+  type DataColumn,
+} from '../../../shared'
+import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
+import { deploymentQueueAdminApi, type DeploymentTask } from '../api'
+import table from '../shared/AdminTable.module.css'
+import { AdminPageHeader } from '../shared/AdminWorkbench'
+import { TableText } from '../shared/TableCells'
+import { TableIdentity } from '../shared/TableIdentity'
 import { useAdminCursorState } from '../shared/useAdminCursorState'
 import { useAdminQueryState } from '../shared/useAdminQueryState'
-import styles from './AdminQueuePage.module.css'
 import { DeploymentTaskDrawer } from './DeploymentTaskDrawer'
 import {
   activeDeploymentStatuses,
-  deploymentSlotsLabel,
-  deploymentStageLabel,
+  deploymentProgress,
+  statusOptions,
   deploymentStatusMeta,
   formatDeploymentDuration,
 } from './deploymentQueuePresentation'
@@ -31,10 +36,12 @@ import { useDeploymentQueue, useDeploymentTask } from './useDeploymentQueue'
 const PAGE_SIZE = 20
 
 export function AdminQueuePage() {
+  useVNextPageTitle('部署队列')
   const queryState = useAdminQueryState(PAGE_SIZE)
-  const statusFilter = queryState.params.get('status') ?? ''
+  const statusFilter =
+    statusOptions.find((item) => item.value === queryState.params.get('status')?.toLowerCase())?.value ?? ''
   const cursorState = useAdminCursorState(statusFilter)
-  const [query, setQuery] = useState('')
+  const query = queryState.params.get('q') ?? ''
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [cancelTarget, setCancelTarget] = useState<DeploymentTask | null>(null)
   const [cancelPendingIds, setCancelPendingIds] = useState<Set<string>>(() => new Set())
@@ -45,8 +52,9 @@ export function AdminQueuePage() {
     pageSize: PAGE_SIZE,
     cursor: cursorState.cursor,
   })
-  const detailRequest = useDeploymentTask(selectedId)
   const tasks = queueRequest.queue?.items ?? []
+  const selected = tasks.find((task) => task.id === selectedId) ?? null
+  const detailRequest = useDeploymentTask(selected)
 
   useEffect(() => {
     if (!queueRequest.queue) return
@@ -62,56 +70,51 @@ export function AdminQueuePage() {
     })
   }, [queueRequest.queue])
 
-  const visible = useMemo(() => {
-    const normalized = query.trim().toLowerCase()
-    if (!normalized) return tasks
-    return tasks.filter((task) =>
-      [task.requestLabel, task.ownerLabel, task.gameLabel, task.challengeLabel, task.image, task.targetNodeLabel]
-        .filter(Boolean)
-        .some((value) => value?.toLowerCase().includes(normalized))
-    )
-  }, [query, tasks])
-
-  const metrics = useMemo(
-    () => ({
-      total: tasks.length,
-      active: tasks.filter((task) => activeDeploymentStatuses.has(task.statusKey.toLowerCase())).length,
-      failed: tasks.filter((task) => task.statusKey.toLowerCase() === 'failed').length,
-      dockerSlots: tasks.reduce((total, task) => total + task.dockerSlots, 0),
-      vmSlots: tasks.reduce((total, task) => total + task.vmSlots, 0),
-    }),
-    [tasks]
+  const keyword = query.trim().toLowerCase()
+  const visible = tasks.filter(
+    (task) =>
+      !keyword ||
+      [
+        task.id,
+        task.requestLabel,
+        task.ownerLabel,
+        task.gameLabel,
+        task.challengeLabel,
+        task.image,
+        task.targetNodeLabel,
+      ].some((value) => value?.toLowerCase().includes(keyword))
   )
 
-  const columns: AdminDataColumn<DeploymentTask>[] = [
+  const columns: DataColumn<DeploymentTask>[] = [
     {
       id: 'request',
-      header: '请求',
-      width: 'wide',
+      header: '部署任务',
+      cellClassName: table.name,
       render: (task) => (
-        <div className={styles.taskName}>
-          <strong>{task.requestLabel}</strong>
-          <small>{task.ownerLabel || `任务 ${task.id.slice(0, 8)}`}</small>
-        </div>
-      ),
-    },
-    {
-      id: 'kind',
-      header: '类型 / 操作',
-      width: 'medium',
-      visibility: 'desktop',
-      render: (task) => (
-        <span className={styles.compactText}>
-          {task.typeLabel} · {task.actionLabel}
-        </span>
+        <TableIdentity
+          title={task.requestLabel}
+          detail={[task.ownerLabel, task.typeLabel].filter(Boolean).join(' · ')}
+        />
       ),
     },
     {
       id: 'node',
       header: '目标节点',
-      width: 'wide',
       visibility: 'desktop',
-      render: (task) => <span className={styles.ellipsis}>{task.targetNodeLabel || '尚未分配'}</span>,
+      cellClassName: table.detail,
+      render: (task) => <TableText value={task.targetNodeLabel} />,
+    },
+    {
+      id: 'progress',
+      header: '当前进度 / 结果',
+      visibility: 'tablet',
+      render: (task) => <TableText value={deploymentProgress(task)} />,
+    },
+    {
+      id: 'duration',
+      header: '耗时',
+      visibility: 'desktop',
+      render: (task) => formatDeploymentDuration(task) ?? '—',
     },
     {
       id: 'status',
@@ -126,43 +129,6 @@ export function AdminQueuePage() {
           </StatusBadge>
         )
       },
-    },
-    {
-      id: 'stage',
-      header: '阶段',
-      width: 'wide',
-      visibility: 'wide',
-      render: (task) => <span className={styles.ellipsis}>{deploymentStageLabel(task.stage, task.stageMessage)}</span>,
-    },
-    {
-      id: 'slots',
-      header: '槽位',
-      width: 'medium',
-      visibility: 'wide',
-      render: (task) => <span className={styles.mono}>{deploymentSlotsLabel(task)}</span>,
-    },
-    {
-      id: 'duration',
-      header: '耗时',
-      width: 'medium',
-      visibility: 'desktop',
-      render: (task) => <span className={styles.mono}>{formatDeploymentDuration(task)}</span>,
-    },
-    {
-      id: 'action',
-      header: '操作',
-      width: 'compact',
-      align: 'right',
-      render: (task) => (
-        <button
-          aria-label={`查看 ${task.requestLabel}`}
-          className={styles.iconButton}
-          onClick={() => setSelectedId(task.id)}
-          type="button"
-        >
-          <Eye size={16} />
-        </button>
-      ),
     },
   ]
 
@@ -185,68 +151,48 @@ export function AdminQueuePage() {
     }
   }
 
-  const selected = tasks.find((task) => task.id === selectedId) ?? null
   const numberPageCount = Math.max(1, Math.ceil((queueRequest.queue?.total ?? 0) / PAGE_SIZE))
   const numberPage = Math.min(queryState.page, numberPageCount)
 
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
         actions={
-          <ActionButton icon={<RefreshCw size={16} />} onClick={() => queueRequest.mutate()} type="button">
-            刷新状态
-          </ActionButton>
+          <RefreshButton label="刷新状态" onRefresh={() => queueRequest.mutate()} />
         }
-        eyebrow="RUNTIME ORCHESTRATION"
         title="部署队列"
       />
 
-      <MetricStrip>
-        <MetricItem detail="当前加载范围" label="任务" value={metrics.total} />
-        <MetricItem detail="等待或执行中" label="活跃" tone={metrics.active ? 'info' : 'neutral'} value={metrics.active} />
-        <MetricItem detail="当前页需要处理" label="失败" tone={metrics.failed ? 'danger' : 'neutral'} value={metrics.failed} />
-        <MetricItem detail="当前页任务占用" label="Docker 槽位" value={metrics.dockerSlots} />
-        <MetricItem detail="当前页任务占用" label="VM 槽位" value={metrics.vmSlots} />
-      </MetricStrip>
-
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search aria-hidden="true" size={16} />
-            <input
-              aria-label="搜索当前页部署任务"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)}
-              placeholder="搜索当前页请求、节点或镜像"
-              type="search"
-              value={query}
-            />
-          </label>
-          <select
-            aria-label="部署状态"
-            onChange={(event) => {
-              cursorState.reset()
-              queryState.update({ status: event.currentTarget.value || null })
-            }}
-            value={statusFilter}
-          >
-            <option value="">全部状态</option>
-            <option value="pending">等待中</option>
-            <option value="scheduling">调度中</option>
-            <option value="scheduled">已分配</option>
-            <option value="running">执行中</option>
-            <option value="completed">已完成</option>
-            <option value="failed">失败</option>
-            <option value="cancelled">已取消</option>
-          </select>
-        </ToolbarGroup>
-      </FilterToolbar>
+      <FilterBar layout="search">
+        <SearchInput
+          shape="rounded"
+          label="搜索当前页部署任务"
+          placeholder="搜索当前页任务、所有者、节点或镜像"
+          value={query}
+          onValueChange={(q) => queryState.update({ q }, { replace: true, resetPage: false })}
+        />
+        <PopoverSelect
+          shape="rounded"
+          label="部署状态"
+          options={statusOptions}
+          value={statusFilter}
+          onChange={(status) => {
+            cursorState.reset()
+            queryState.update({ status })
+          }}
+        />
+      </FilterBar>
 
       {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
 
       {queueRequest.isLoading ? (
         <DataState description="正在读取部署请求和节点调度状态。" loading title="部署队列加载中" />
       ) : queueRequest.error ? (
-        <DataState description="请检查平台服务连接后重试。" title="部署队列加载失败" />
+        <DataState
+          error={queueRequest.error}
+          title="部署队列加载失败"
+          action={<ActionButton onClick={() => queueRequest.mutate()}>重试</ActionButton>}
+        />
       ) : (
         <>
           <DataTable
@@ -276,15 +222,18 @@ export function AdminQueuePage() {
         </>
       )}
 
-      <DeploymentTaskDrawer
-        cancelPending={selected ? cancelPendingIds.has(selected.id) : false}
-        detail={detailRequest.task}
-        detailError={detailRequest.error}
-        detailLoading={detailRequest.isLoading}
-        onCancel={() => selected && setCancelTarget(selected)}
-        onClose={() => setSelectedId(null)}
-        task={selected}
-      />
+      {selected && (
+        <DeploymentTaskDrawer
+          key={selected.id}
+          cancelPending={cancelPendingIds.has(selected.id)}
+          detail={detailRequest.task}
+          detailError={detailRequest.error}
+          detailLoading={detailRequest.isLoading}
+          onCancel={() => setCancelTarget(selected)}
+          onClose={() => setSelectedId(null)}
+          task={selected}
+        />
+      )}
 
       <VNextConfirmDialog
         confirmLabel="取消任务"
@@ -295,6 +244,6 @@ export function AdminQueuePage() {
         open={Boolean(cancelTarget)}
         title={`取消 ${cancelTarget?.requestLabel ?? '部署任务'}？`}
       />
-    </div>
+    </PageShell>
   )
 }

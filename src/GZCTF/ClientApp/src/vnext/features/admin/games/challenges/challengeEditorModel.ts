@@ -4,83 +4,66 @@ import {
   ChallengeType,
   ChallengeUpdateModel,
   EnvironmentType,
-  NetworkMode,
 } from '@Api'
-import { fromLocalDateTimeInput, isContainerChallenge, toLocalDateTimeInput } from '../gamePresentation'
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '../gamePresentation'
+import { type EnvironmentDraft, type ChallengeSection, environmentDraft, integerInRange, validateEnvironment } from '../../questions/challengeModel'
+import { isContainerChallenge } from '../../questions/challengeOptions'
 
-export interface ChallengeEditorDraft {
+export interface EditorFeedback {
+  tone: 'success' | 'danger' | 'neutral'
+  message: string
+}
+
+export type ChallengeEditorFeedback = (tone: EditorFeedback['tone'], message: string) => void
+
+export interface ChallengeEditorDraft extends EnvironmentDraft {
   title: string
   content: string
   category: ChallengeCategory
   hintsText: string
-  flagTemplate: string
   isEnabled: boolean
   fileName: string
   deadline: string
-  submissionLimit: number
-  containerImage: string
-  memoryLimit: number
-  cpuCount: number
-  storageLimit: number
-  exposePort: number
-  networkMode: NetworkMode
+  submissionLimit: string
   enableTrafficCapture: boolean
   disableBloodBonus: boolean
-  originalScore: number
-  minScoreRate: number
-  difficulty: number
-  environment: EnvironmentType
-  imageTemplateId: number | null
+  originalScore: string
+  minScoreRate: string
+  difficulty: string
 }
 
 export function challengeEditorDraft(challenge: ChallengeEditDetailModel): ChallengeEditorDraft {
   return {
+    ...environmentDraft(challenge, isContainerChallenge(challenge.type) ? EnvironmentType.Docker : EnvironmentType.None),
     title: challenge.title,
     content: challenge.content ?? '',
     category: challenge.category,
     hintsText: (challenge.hints ?? []).join('\n'),
-    flagTemplate: challenge.flagTemplate ?? '',
     isEnabled: challenge.isEnabled,
     fileName: challenge.fileName ?? '',
     deadline: challenge.deadlineUtc ? toLocalDateTimeInput(challenge.deadlineUtc) : '',
-    submissionLimit: challenge.submissionLimit ?? 0,
-    containerImage: challenge.containerImage ?? '',
-    memoryLimit: challenge.memoryLimit ?? 128,
-    cpuCount: challenge.cpuCount ?? 1,
-    storageLimit: challenge.storageLimit ?? 256,
-    exposePort: challenge.exposePort ?? 80,
-    networkMode: challenge.networkMode ?? NetworkMode.Open,
+    submissionLimit: challenge.submissionLimit ? String(challenge.submissionLimit) : '',
     enableTrafficCapture: challenge.enableTrafficCapture ?? false,
     disableBloodBonus: challenge.disableBloodBonus ?? false,
-    originalScore: challenge.originalScore ?? 1000,
-    minScoreRate: challenge.minScoreRate ?? 0.25,
-    difficulty: challenge.difficulty ?? 5,
-    environment: challenge.environment ?? (isContainerChallenge(challenge.type) ? EnvironmentType.Docker : EnvironmentType.None),
-    imageTemplateId: challenge.imageTemplateId ?? null,
+    originalScore: String(challenge.originalScore ?? 1000),
+    minScoreRate: String(challenge.minScoreRate ?? 0.25),
+    difficulty: String(challenge.difficulty ?? 5),
   }
 }
 
-export function validateChallengeEditorDraft(draft: ChallengeEditorDraft, type: ChallengeType) {
-  const issues: string[] = []
-  if (!draft.title.trim()) issues.push('请输入题目名称。')
-  if (draft.submissionLimit < 0) issues.push('提交次数限制不能小于 0。')
-  if (draft.originalScore <= 0) issues.push('初始分值必须大于 0。')
-  if (draft.minScoreRate < 0 || draft.minScoreRate > 1) issues.push('最低得分率必须在 0 到 1 之间。')
-  if (draft.difficulty <= 0) issues.push('难度系数必须大于 0。')
-  if (isContainerChallenge(type)) {
-    if (draft.environment === EnvironmentType.Docker) {
-      if (!draft.containerImage.trim()) issues.push('请选择 Docker 模板或填写完整镜像引用。')
-      if (draft.exposePort < 1 || draft.exposePort > 65535) issues.push('Docker 暴露端口必须在 1 到 65535 之间。')
-    } else if (draft.environment === EnvironmentType.WindowsVM && !draft.imageTemplateId) {
-      issues.push('请选择已就绪的 Windows 镜像模板。')
-    } else if (draft.environment === EnvironmentType.None) {
-      issues.push('容器题必须配置运行环境。')
-    }
-  }
-  if (type === ChallengeType.DynamicContainer && !draft.flagTemplate.trim()) {
-    issues.push('动态容器题必须配置 Flag 模板。')
-  }
-  return issues
+export function validateChallengeEditorDraft(draft: ChallengeEditorDraft, type: ChallengeType):
+  { section: ChallengeSection; message: string } | null {
+  if (!draft.title.trim()) return { section: 'basic', message: '请输入题目名称。' }
+  if (!integerInRange(draft.originalScore, 1))
+    return { section: 'scoring', message: '初始分值必须为正整数。' }
+  const rate = Number(draft.minScoreRate)
+  if (!draft.minScoreRate || !Number.isFinite(rate) || rate < 0 || rate > 1)
+    return { section: 'scoring', message: '最低得分率必须在 0 到 1 之间。' }
+  if (!Number.isFinite(Number(draft.difficulty)) || Number(draft.difficulty) <= 0)
+    return { section: 'scoring', message: '难度系数必须大于 0。' }
+  if (draft.submissionLimit && !integerInRange(draft.submissionLimit, 0))
+    return { section: 'scoring', message: '提交次数限制必须为非负整数。' }
+  return validateEnvironment(draft, type)
 }
 
 export function challengeUpdatePayload(draft: ChallengeEditorDraft, type: ChallengeType): ChallengeUpdateModel {
@@ -95,18 +78,18 @@ export function challengeUpdatePayload(draft: ChallengeEditorDraft, type: Challe
     isEnabled: draft.isEnabled,
     fileName: type === ChallengeType.DynamicAttachment ? draft.fileName.trim() || null : null,
     deadlineUtc: draft.deadline ? fromLocalDateTimeInput(draft.deadline) : null,
-    submissionLimit: Math.max(0, draft.submissionLimit),
+    submissionLimit: Number(draft.submissionLimit),
     containerImage: environment === EnvironmentType.Docker ? draft.containerImage.trim() : null,
-    memoryLimit: container ? Math.max(32, draft.memoryLimit) : null,
-    cpuCount: container ? Math.max(1, draft.cpuCount) : null,
-    storageLimit: container ? Math.max(0, draft.storageLimit) : null,
-    exposePort: environment === EnvironmentType.Docker ? draft.exposePort : null,
+    memoryLimit: container ? Number(draft.memoryLimit) : null,
+    cpuCount: container ? Number(draft.cpuCount) : null,
+    storageLimit: container ? Number(draft.storageLimit) : null,
+    exposePort: environment === EnvironmentType.Docker ? Number(draft.exposePort) : null,
     networkMode: container ? draft.networkMode : null,
     enableTrafficCapture: container ? draft.enableTrafficCapture : false,
     disableBloodBonus: draft.disableBloodBonus,
-    originalScore: Math.max(1, draft.originalScore),
-    minScoreRate: draft.minScoreRate,
-    difficulty: draft.difficulty,
+    originalScore: Number(draft.originalScore),
+    minScoreRate: Number(draft.minScoreRate),
+    difficulty: Number(draft.difficulty),
     environment,
     imageTemplateId: environment === EnvironmentType.WindowsVM ? draft.imageTemplateId : null,
   }

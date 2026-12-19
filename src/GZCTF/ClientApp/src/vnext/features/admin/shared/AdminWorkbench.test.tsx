@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { DataTable, type AdminDataColumn } from './AdminWorkbench'
+import { AdminListState, DataTable, type AdminDataColumn } from './AdminWorkbench'
 
 interface TestRow {
   id: number
@@ -48,9 +48,34 @@ describe('DataTable', () => {
     )
 
     const row = screen.getByRole('row', { name: 'worker-01 查看' })
-    fireEvent.click(within(row).getByRole('button', { name: '查看' }))
+    const button = within(row).getByRole('button', { name: '查看' })
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true)
+    fireEvent.click(button)
 
     expect(onAction).toHaveBeenCalledOnce()
     expect(onRowClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('AdminListState', () => {
+  it('keeps previous rows hidden on failure and retries before showing results', () => {
+    const mutate = vi.fn().mockResolvedValue([])
+    const pagination = { page: 1, pageCount: 1, onPageChange: vi.fn() }
+    function list(data?: TestRow[], error?: Error) {
+      return (
+        <AdminListState name="用户" request={{ data, error, mutate }} pagination={pagination}>
+          已加载
+        </AdminListState>
+      )
+    }
+    const { rerender } = render(list())
+    expect(screen.getByRole('status')).toHaveTextContent('正在读取用户')
+    rerender(list(rows, new Error()))
+    expect(screen.queryByText('已加载')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(mutate).toHaveBeenCalledOnce()
+    rerender(list([]))
+    expect(screen.getByText('已加载')).toBeVisible()
   })
 })

@@ -27,7 +27,6 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-body,
 button,
 input,
 textarea,
@@ -51,8 +50,7 @@ a {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--yn-color-brand);
-  box-shadow: var(--yn-shadow-focus);
+  outline: 2px solid var(--yn-color-focus);
 }
 
 button {

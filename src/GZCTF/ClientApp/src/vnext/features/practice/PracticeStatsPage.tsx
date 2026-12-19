@@ -1,101 +1,92 @@
 import { useMemo } from 'react'
-import { useExercises } from './api/practiceApi'
-import { ExerciseInfoDto } from './api/practiceApi'
+import { DataState, PageHeader, PageShell, ResourceMeter, SectionHeader, SpecItem, SpecStrip, SurfaceCard } from '../../shared'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
-import { DataState, PageHeading } from '../../shared/Primitives'
-import styles from './PracticePage.module.css'
+import { useExercises, type ExerciseInfoDto } from './api/practiceApi'
+import { practiceDifficultyLevels } from './usePracticeCatalog'
+import styles from './PracticeStatsPage.module.css'
 
-function barWidthClass(solved: number, total: number) {
-  return styles[`barWidth${Math.round((solved / Math.max(1, total)) * 10)}`]
+type Tally = { total: number; solved: number }
+
+function countExercise(group: Map<string, Tally>, key: string, solved: boolean) {
+  const tally = group.get(key) ?? { total: 0, solved: 0 }
+  tally.total++
+  if (solved) tally.solved++
+  group.set(key, tally)
 }
 
 export function calculatePracticeStats(exercises: ExerciseInfoDto[]) {
-    const total = exercises.length
-    const byCategory = new Map<string, { total: number; solved: number }>()
-    const byDifficulty = new Map<string, { total: number; solved: number }>()
+  const byCategory = new Map<string, Tally>()
+  const byDifficulty = new Map<string, Tally>()
+  let solved = 0
+  let submissions = 0
+  let accepted = 0
+  for (const exercise of exercises) {
+    if (exercise.solved) solved++
+    submissions += exercise.userSubmissionCount
+    accepted += exercise.userAcceptedCount
+    countExercise(byCategory, exercise.category ?? '未分类', exercise.solved)
+    countExercise(byDifficulty, exercise.difficulty ?? '未标注', exercise.solved)
+  }
+  const accuracy = submissions ? Math.round(accepted / submissions * 100) : null
+  return { total: exercises.length, solved, submissions, accepted, accuracy, byCategory, byDifficulty }
+}
 
-    for (const ex of exercises) {
-      const cat = ex.category ?? 'Misc'
-      const diff = ex.difficulty ?? 'Baby'
+const difficulties = practiceDifficultyLevels.flatMap((level) => level.values)
+function difficultyOrder(label: string) {
+  const index = difficulties.indexOf(label)
+  return index < 0 ? difficulties.length : index
+}
 
-      const catStats = byCategory.get(cat) ?? { total: 0, solved: 0 }
-      catStats.total++
-      if (ex.solved) catStats.solved++
-      byCategory.set(cat, catStats)
-
-      const diffStats = byDifficulty.get(diff) ?? { total: 0, solved: 0 }
-      diffStats.total++
-      if (ex.solved) diffStats.solved++
-      byDifficulty.set(diff, diffStats)
-    }
-
-    const solved = exercises.filter(e => e.solved).length
-    const submissions = exercises.reduce((total, exercise) => total + exercise.userSubmissionCount, 0)
-    const accepted = exercises.reduce((total, exercise) => total + exercise.userAcceptedCount, 0)
-    const accuracy = submissions > 0
-      ? Math.round((accepted / submissions) * 100)
-      : 0
-
-    return { total, solved, accuracy, byCategory, byDifficulty }
+function CompletionBreakdown({ title, entries }: { title: string; entries: [string, Tally][] }) {
+  return (
+    <SurfaceCard className={styles.breakdown}>
+      <SectionHeader title={title} description="已完成 / 总题数" />
+      {entries.length ? (
+        <ul className={styles.meters}>
+          {entries.map(([label, { total, solved }]) => (
+            <li key={label}><ResourceMeter label={label} max={total} tone="ink" value={solved} /></li>
+          ))}
+        </ul>
+      ) : (
+        <DataState title="暂无分布数据" description="题库开放练习后可查看完成情况。" />
+      )}
+    </SurfaceCard>
+  )
 }
 
 export function PracticeStatsPage() {
   useVNextPageTitle('练习统计')
   const { data: exercises, error } = useExercises()
-  const stats = useMemo(() => exercises ? calculatePracticeStats(exercises) : null, [exercises])
-
+  const stats = useMemo(() => exercises && calculatePracticeStats(exercises), [exercises])
   return (
-    <div className={styles.page}>
-      <PageHeading eyebrow="EXERCISE PROGRESS" title="练习统计" />
-
-      <DataState data={stats} error={error} loading={!exercises && !error}>
-        {stats && (
-          <div className={styles.statsGrid}>
-            <div className={styles.statCard}>
-              <span className={styles.statValue}>{stats.total}</span>
-              <span className={styles.statLabel}>总题数</span>
-            </div>
-            <div className={styles.statCard}>
-              <span className={styles.statValue}>{stats.solved}</span>
-              <span className={styles.statLabel}>已完成</span>
-            </div>
-            <div className={styles.statCard}>
-              <span className={styles.statValue}>{stats.accuracy}%</span>
-              <span className={styles.statLabel}>正确率</span>
-            </div>
-
-            <div className={styles.statCardWide}>
-              <h3>分类完成情况</h3>
-              <div className={styles.statBars}>
-                {[...stats.byCategory.entries()].map(([cat, { total, solved }]) => (
-                  <div key={cat} className={styles.statBar}>
-                    <span>{cat}</span>
-                    <div className={styles.barTrack}>
-                      <div className={`${styles.barFill} ${barWidthClass(solved, total)}`} />
-                    </div>
-                    <span>{solved}/{total}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className={styles.statCardWide}>
-              <h3>难度分布</h3>
-              <div className={styles.statBars}>
-                {[...stats.byDifficulty.entries()].map(([diff, { total, solved }]) => (
-                  <div key={diff} className={styles.statBar}>
-                    <span>{diff}</span>
-                    <div className={styles.barTrack}>
-                      <div className={`${styles.barFill} ${barWidthClass(solved, total)}`} />
-                    </div>
-                    <span>{solved}/{total}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+    <PageShell>
+      <PageHeader title="练习统计" border={false} />
+      {stats ? (
+        <>
+          <SpecStrip className={styles.summary}>
+            <SpecItem label="总题数" value={stats.total} />
+            <SpecItem label="已完成" value={stats.solved} />
+            <SpecItem
+              label="正确率"
+              value={stats.accuracy === null ? '—' : `${stats.accuracy}%`}
+              detail={stats.submissions ? `${stats.accepted} 次正确 / ${stats.submissions} 次提交` : '尚无提交'}
+            />
+          </SpecStrip>
+          <div className={styles.charts}>
+            <CompletionBreakdown title="分类完成情况" entries={[...stats.byCategory.entries()]} />
+            <CompletionBreakdown
+              title="难度分布"
+              entries={[...stats.byDifficulty.entries()].sort(([a], [b]) => difficultyOrder(a) - difficultyOrder(b))}
+            />
           </div>
-        )}
-      </DataState>
-    </div>
+        </>
+      ) : (
+        <DataState
+          loading={!error}
+          title={error ? '练习统计加载失败' : '练习统计加载中'}
+          description={error ? '暂时无法读取个人练习记录，请稍后重试。' : '正在汇总各题的完成情况和提交记录。'}
+        />
+      )}
+    </PageShell>
   )
 }

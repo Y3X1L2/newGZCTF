@@ -12,6 +12,6 @@ describe('team route state', () => {
   })
 
   it('keeps the supported workspace tabs explicit', () => {
-    expect([...validTeamTabs]).toEqual(['overview', 'members', 'requests', 'settings'])
+    expect([...validTeamTabs]).toEqual(['overview', 'members', 'invite', 'requests', 'settings'])
   })
 })

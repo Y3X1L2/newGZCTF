@@ -1,78 +1,111 @@
-import { ArrowLeft, Check, Clock3 } from 'lucide-react'
+import { Check, List } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { TrainingCourseChapterModel, TrainingCourseProgressStatus } from '@Api'
-import styles from './TrainingChapterPage.module.css'
+import { TrainingCourseProgressStatus, type TrainingCourseChapterModel } from '@Api'
+import { ActionButton, VNextDrawer } from '../../../shared'
+import ribbon from '../ReadingRibbon.module.css'
+import styles from './TrainingChapterNavigation.module.css'
 import { chapterDepth } from './trainingChapterDomain'
 
-interface ChapterTreeProps {
+interface NavigationProps {
   courseId: number
-  courseTitle?: string | null
   currentChapterId: number
   chapters: TrainingCourseChapterModel[]
 }
 
-export function ChapterTree({ courseId, courseTitle, currentChapterId, chapters }: ChapterTreeProps) {
+function ChapterLinks({ courseId, currentChapterId, chapters, onSelect }: NavigationProps & { onSelect?: () => void }) {
   return (
-    <aside className={styles.chapterTree}>
-      <Link className={styles.courseBack} to={`/training/courses/${courseId}`}>
-        <ArrowLeft size={16} />
-        <span>{courseTitle || '返回课程'}</span>
-      </Link>
-      <div className={styles.treeHeading}>
-        <span>CHAPTERS</span>
-        <h2>课程目录</h2>
-      </div>
-      <nav aria-label="课程章节" className={styles.chapterList}>
+    <nav aria-label="课程章节">
+      <ol className={styles.entries}>
         {chapters.map((item, index) => {
-          const itemId = item.id ?? 0
-          const active = itemId === currentChapterId
-          const completed = item.progressStatus === TrainingCourseProgressStatus.Completed || Boolean(item.completedAt)
-          const depth = chapterDepth(item, chapters)
+          const active = item.id === currentChapterId
+          const completed =
+            item.progressStatus === TrainingCourseProgressStatus.Completed || Boolean(item.completedAt)
           return (
-            <Link
-              className={`${active ? styles.chapterLinkActive : styles.chapterLink} ${depth === 1 ? styles.chapterDepthOne : depth === 2 ? styles.chapterDepthTwo : ''}`}
-              key={itemId}
-              to={`/training/courses/${courseId}/chapters/${itemId}`}
-            >
-              <span>{completed ? <Check size={14} /> : String(index + 1).padStart(2, '0')}</span>
-              <strong>{item.title || `章节 ${index + 1}`}</strong>
-            </Link>
+            <li key={item.id}>
+              <Link
+                className={styles.entry}
+                data-depth={chapterDepth(item, chapters)}
+                aria-current={active ? 'page' : undefined}
+                to={`/training/courses/${courseId}/chapters/${item.id}`}
+                state={{ focusChapterHeading: true }}
+                onClick={onSelect}
+              >
+                {active && <span aria-hidden className={styles.activePill} data-reading-highlight="" />}
+                <span className={styles.ordinal}>
+                  {active && <span aria-hidden className={ribbon.bookmark} data-reading-ribbon="" />}
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span>{item.title || `章节 ${index + 1}`}</span>
+                {completed && <Check className={styles.done} aria-label="已完成" role="img" size={15} />}
+              </Link>
+            </li>
           )
         })}
-      </nav>
-    </aside>
+      </ol>
+    </nav>
   )
 }
 
-interface ChapterOutlineProps {
-  items: Array<{ id: string; label: string; level: 2 | 3 }>
-  completed: boolean
-  readPercent: number
-}
+export function TrainingChapterNavigation({
+  drawerOutline,
+  ...props
+}: NavigationProps & { drawerOutline: (onSelect: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const rail = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const container = rail.current
+    const link = container?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!container || !link) return
+    const delta = link.getBoundingClientRect().top - container.getBoundingClientRect().top
+    if (delta < 0) container.scrollTop += delta
+    else if (delta + link.offsetHeight > container.clientHeight) {
+      container.scrollTop += delta + link.offsetHeight - container.clientHeight
+    }
+  }, [props.currentChapterId, props.chapters])
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const dismiss = () => {
+    setOpen(false)
+    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }))
+  }
+  useEffect(() => {
+    if (!open) return
+    const media = window.matchMedia('(min-width: 961px)')
+    const closeOnDesktop = () => {
+      if (media.matches) setOpen(false)
+    }
+    media.addEventListener('change', closeOnDesktop)
+    return () => media.removeEventListener('change', closeOnDesktop)
+  }, [open])
 
-export function ChapterOutline({ items, completed, readPercent }: ChapterOutlineProps) {
   return (
-    <aside className={styles.outlineRail}>
-      <span>ON THIS PAGE</span>
-      <h2>文章目录</h2>
-      <nav aria-label="文章目录">
-        {items.map((item) => (
-          <a
-            className={item.level === 3 ? styles.outlineNested : styles.outlineLink}
-            href={`#${item.id}`}
-            key={`${item.id}-${item.label}`}
-          >
-            {item.label}
-          </a>
-        ))}
-      </nav>
-      <div className={styles.readingStatus}>
-        <Clock3 size={16} />
-        <span>
-          <strong>{completed ? 100 : readPercent}%</strong>
-          阅读进度
-        </span>
+    <>
+      <div ref={rail} className={styles.rail} data-book-index="">
+        <h2 className={styles.railTitle}>课程章节</h2>
+        <ChapterLinks {...props} />
       </div>
-    </aside>
+      <div className={styles.mobile} data-book-index="">
+        <span aria-hidden className={ribbon.bookmark} data-reading-ribbon="" />
+        <ActionButton
+          shape="pill"
+          size="sm"
+          icon={<List size={16} aria-hidden />}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => {
+            opener.current = event.currentTarget
+            setOpen(true)
+          }}
+        >
+          章节目录
+        </ActionButton>
+      </div>
+      {open && (
+        <VNextDrawer open title="章节目录" onClose={dismiss} side="left" size="narrow">
+          <ChapterLinks {...props} onSelect={() => setOpen(false)} />
+          {drawerOutline(() => setOpen(false))}
+        </VNextDrawer>
+      )}
+    </>
   )
 }

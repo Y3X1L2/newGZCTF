@@ -1,0 +1,40 @@
+.editor {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--yn-space-4);
+}
+
+.source {
+  font-family: var(--yn-font-mono);
+  font-size: var(--yn-font-sm);
+}
+
+.output {
+  composes: field from "./FormControls.module.css";
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.label {
+  composes: label from "./FormControls.module.css";
+}
+
+.preview {
+  composes: scroll from "./ControlSurface.module.css";
+  /* 并排时由输入框决定行高，长文预览独立滚动。 */
+  contain: size;
+  min-width: 0;
+  padding: var(--yn-space-4);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-radius: var(--yn-radius-md);
+  background: var(--yn-color-canvas-raised);
+}
+
+@media (max-width: 900px) {
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .preview {
+    contain: none;
+    max-height: 50vh;
+  }
+}

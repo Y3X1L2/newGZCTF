@@ -1,0 +1,122 @@
+/* 所有共享元素只在阅读区内的一次导航期间命名。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.cover, .reading, .turn) {
+    --yn-book-ms: 510;
+    --yn-book-easing: cubic-bezier(.38, 0, .22, 1);
+  }
+
+  .cover [data-book-page='course'],
+  .cover :has(> [data-course-cover][data-travelling]) { view-transition-name: yn-binding; }
+
+  .cover [data-book-cover],
+  [data-course-cover][data-travelling] { view-transition-name: yn-cover; }
+
+  .reading [data-book-guide] { view-transition-name: yn-guide; }
+  .reading [data-sheet] { view-transition-name: yn-lecture; }
+  .reading [data-book-page='course'] { view-transition-name: yn-intro; }
+  :is(.reading, .turn) [data-book-index] { view-transition-name: yn-index; }
+  :is(.reading, .turn) [data-reading-ribbon] { view-transition-name: yn-ribbon; }
+  .turn [data-reading-highlight] { view-transition-name: yn-highlight; }
+  :is(.reading, .turn) [data-book-sections] { view-transition-name: yn-sections; }
+  .turn [data-book-fold] { view-transition-name: yn-fold; }
+
+  :root:has(.cover, .reading, .turn)::view-transition-group(root),
+  :root:has(.cover, .reading, .turn)::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  :root:has(.cover, .reading)::view-transition-new(root) {
+    animation: arrive 310ms ease-in-out both;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-group(yn-binding),
+  ::view-transition-group(yn-cover),
+  ::view-transition-group(yn-index),
+  ::view-transition-group(yn-highlight),
+  ::view-transition-group(yn-ribbon) {
+    animation-duration: calc(var(--yn-book-ms) * 1ms);
+    animation-timing-function: var(--yn-book-easing);
+  }
+
+  ::view-transition-image-pair(yn-binding),
+  ::view-transition-image-pair(yn-cover),
+  ::view-transition-image-pair(yn-index) {
+    overflow: clip;
+    border-radius: var(--yn-radius-lg);
+  }
+  ::view-transition-image-pair(yn-binding) { background: var(--yn-color-surface); }
+  ::view-transition-group(yn-cover) { z-index: 2; }
+  ::view-transition-group(yn-ribbon) { z-index: 4; }
+  ::view-transition-group(yn-highlight) { z-index: 1; }
+  ::view-transition-group(yn-index) { z-index: 2; }
+
+  ::view-transition-old(yn-binding),
+  ::view-transition-new(yn-binding),
+  ::view-transition-old(yn-index),
+  ::view-transition-new(yn-index),
+  ::view-transition-old(yn-sections),
+  ::view-transition-new(yn-sections) {
+    height: 100%;
+    object-position: left top;
+    object-fit: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(yn-binding),
+  ::view-transition-old(yn-index),
+  ::view-transition-old(yn-sections) { animation: depart 200ms ease-in both; }
+  ::view-transition-new(yn-binding),
+  ::view-transition-new(yn-sections) { animation: arrive 290ms 150ms ease-out both; }
+
+  ::view-transition-new(yn-index) { animation: arrive 300ms 200ms ease-out both; }
+
+  ::view-transition-old(yn-cover),
+  ::view-transition-new(yn-cover) {
+    height: 100%;
+    object-fit: cover;
+    animation-duration: calc(var(--yn-book-ms) * 1ms);
+  }
+
+  ::view-transition-old(yn-guide) { animation: depart 180ms ease-out both; }
+  ::view-transition-new(yn-guide) { animation: arrive 270ms 230ms ease-in both; }
+  ::view-transition-group(yn-intro) { z-index: 3; }
+  ::view-transition-group(yn-lecture) { overflow: clip; }
+  ::view-transition-new(yn-lecture) { animation: unroll 245ms 265ms ease-out both; }
+  ::view-transition-old(yn-lecture) { animation: unroll 215ms ease-in reverse both; }
+
+  ::view-transition-old(yn-intro) { animation: close-intro 285ms var(--yn-book-easing) both; }
+  ::view-transition-new(yn-intro) { animation: close-intro 290ms 220ms var(--yn-book-easing) reverse both; }
+
+  /* 翻页时保留两帧原有的不透明度，正文的裁切和折痕由同一组坐标驱动。 */
+  :root:has(.turn)::view-transition-new(root),
+  :root:has(.turn)::view-transition-old(yn-index),
+  :root:has(.turn)::view-transition-new(yn-index) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root:has(.turn)::view-transition-old(yn-index) { opacity: 0; }
+  :root:has(.turn:not(.previous))::view-transition-old(root),
+  :root:has(.previous)::view-transition-new(root) { z-index: 1; }
+
+  ::view-transition-group(yn-fold) {
+    animation: none;
+    height: 100%;
+    transform: none;
+    z-index: 1;
+    background: linear-gradient(to right,
+      color-mix(in srgb, var(--yn-color-text) 12%, transparent), transparent 49%,
+      var(--yn-color-canvas-raised) 50%, var(--yn-color-surface) 82%, var(--yn-color-border));
+  }
+}
+
+@keyframes arrive { from { opacity: 0; } }
+@keyframes depart { to { opacity: 0; } }
+@keyframes unroll {
+  from { clip-path: inset(28px 0 0 round var(--yn-radius-md)); opacity: 0; }
+  to { clip-path: inset(0 round var(--yn-radius-md)); opacity: 1; }
+}
+@keyframes close-intro {
+  from { clip-path: inset(0 round var(--yn-radius-lg)); }
+  to { clip-path: inset(0 0 100% round var(--yn-radius-lg)); }
+}

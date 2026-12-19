@@ -1,12 +1,19 @@
-import { Check, LoaderCircle, Server, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { TextField } from '../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../shared/Interaction'
+import {
+  ActionButton,
+  DataState,
+  EditorSection,
+  InlineFeedback,
+  PasswordField,
+  TextField,
+  VNextDialog,
+} from '../../../shared'
 import { errorMessage } from '../../../shared/errors'
 import { nodeAdminApi, type NodeDeployResult } from '../api'
-import styles from './NodeRegistrationDialog.module.css'
+import { AdminFact } from '../shared/AdminFact'
+import layout from '../shared/EditorLayout.module.css'
 
-const steps = ['连接信息', '环境检测', '配置预览', '部署确认', '注册结果']
+const steps = ['连接信息', '检测说明', '配置预览', '部署确认', '注册结果']
 
 export function NodeRegistrationDialog({
   open,
@@ -50,12 +57,21 @@ export function NodeRegistrationDialog({
         password,
         nodeName: nodeName.trim() || null,
       })
+      if (!response.success) {
+        setFailure(response.message || '节点部署未完成。')
+        return
+      }
       setResult(response)
-      await onCompleted()
     } catch (deployError) {
       setFailure(errorMessage(deployError, '节点部署失败。'))
+      return
     } finally {
       setDeploying(false)
+    }
+    try {
+      await onCompleted()
+    } catch {
+      setFailure('节点列表刷新失败，请在列表页刷新。')
     }
   }
 
@@ -68,7 +84,6 @@ export function NodeRegistrationDialog({
 
   return (
     <VNextDialog
-      eyebrow="NODE BOOTSTRAP"
       footer={
         <>
           {step > 0 && step < 4 ? (
@@ -93,25 +108,17 @@ export function NodeRegistrationDialog({
       title="添加运行节点"
       wide
     >
-      <div className={styles.content}>
-        <ol className={styles.stepper}>
-          {steps.map((label, index) => (
-            <li data-active={index === step || undefined} data-complete={index < step || undefined} key={label}>
-              <span>{index < step ? <Check size={14} /> : index + 1}</span>
-              <small>{label}</small>
-            </li>
-          ))}
-        </ol>
-
+      <EditorSection
+        title={steps[step]}
+        actions={
+          <span className={layout.note}>
+            {step + 1} / {steps.length}
+          </span>
+        }
+      >
         {step === 0 ? (
-          <div className={styles.formGrid}>
-            <TextField
-              label="服务器地址"
-              onValueChange={setHostAddress}
-              placeholder="10.24.0.30"
-              required
-              value={hostAddress}
-            />
+          <div className={layout.pair}>
+            <TextField label="服务器地址" onValueChange={setHostAddress} required value={hostAddress} />
             <TextField
               autoComplete="username"
               label="SSH 用户名"
@@ -119,98 +126,43 @@ export function NodeRegistrationDialog({
               required
               value={username}
             />
-            <TextField
+            <PasswordField
               autoComplete="current-password"
               label="SSH 密码"
               onValueChange={setPassword}
               required
-              type="password"
               value={password}
             />
             <TextField hint="留空时使用服务器主机名。" label="节点名称" onValueChange={setNodeName} value={nodeName} />
           </div>
         ) : null}
 
-        {step === 1 ? (
-          <section className={styles.checkList}>
-            <h3>自动检测项</h3>
-            <ul>
-              <li>
-                <ShieldCheck size={17} />
-                <span>SSH 连接与 sudo 权限</span>
-              </li>
-              <li>
-                <ShieldCheck size={17} />
-                <span>Docker、KVM 与硬件虚拟化能力</span>
-              </li>
-              <li>
-                <ShieldCheck size={17} />
-                <span>软件源、Agent 端口与镜像 Registry 连通性</span>
-              </li>
-              <li>
-                <ShieldCheck size={17} />
-                <span>公网端口池</span>
-              </li>
-            </ul>
-          </section>
-        ) : null}
-
-        {step === 2 ? (
-          <dl className={styles.previewGrid}>
-            <div>
-              <dt>目标服务器</dt>
-              <dd>{hostAddress}</dd>
-            </div>
-            <div>
-              <dt>登录用户</dt>
-              <dd>{username}</dd>
-            </div>
-            <div>
-              <dt>节点名称</dt>
-              <dd>{nodeName.trim() || '由服务器主机名确定'}</dd>
-            </div>
-            <div>
-              <dt>凭据</dt>
-              <dd>仅用于本次 SSH 部署</dd>
-            </div>
+        {step === 1 && (
+          <InlineFeedback>
+            提交部署后，服务端将检查 SSH 连接和 sudo 权限、Docker 和 KVM 运行条件、软件源、Agent
+            端口、镜像仓库连通性及公网端口池。
+          </InlineFeedback>
+        )}
+        {step === 2 && (
+          <dl className={layout.facts}>
+            <AdminFact label="目标服务器" value={hostAddress.trim()} />
+            <AdminFact label="登录用户" value={username.trim()} />
+            <AdminFact label="节点名称" value={nodeName.trim() || '由服务器主机名确定'} />
           </dl>
-        ) : null}
-
-        {step === 3 ? (
-          <section className={styles.confirmation}>
-            <Server size={28} />
-            <div>
-              <h3>{nodeName.trim() || hostAddress}</h3>
-              <p>部署请求将安装或更新节点依赖、启动 Agent，并等待节点向平台完成心跳注册。</p>
-            </div>
-          </section>
-        ) : null}
-
-        {step === 4 ? (
-          <section className={styles.result}>
-            {deploying ? (
-              <>
-                <LoaderCircle className={styles.spinner} size={30} />
-                <h3>节点部署进行中</h3>
-                <p>连接、检测、安装和首次心跳可能需要数分钟。</p>
-              </>
-            ) : result ? (
-              <>
-                <Check size={30} />
-                <h3>{result.nodeName || hostAddress} 已注册</h3>
-                <p>{result.message || `节点标识 ${result.nodeId}`}</p>
-              </>
-            ) : (
-              <>
-                <Server size={30} />
-                <h3>节点部署未完成</h3>
-              </>
-            )}
-          </section>
-        ) : null}
-
-        {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
-      </div>
+        )}
+        {step === 3 && (
+          <InlineFeedback>将在 {hostAddress.trim()} 安装或更新节点依赖、启动 Agent 并等待节点注册。</InlineFeedback>
+        )}
+        {deploying && (
+          <DataState loading title="节点部署进行中" description="连接、检测、安装和首次心跳可能需要数分钟。" />
+        )}
+        {result && (
+          <InlineFeedback tone="success">
+            {result.nodeName || hostAddress.trim()} 已注册。{result.message || '节点标识 ' + result.nodeId}
+          </InlineFeedback>
+        )}
+        {failure && <InlineFeedback tone="danger">{failure}</InlineFeedback>}
+      </EditorSection>
     </VNextDialog>
   )
 }

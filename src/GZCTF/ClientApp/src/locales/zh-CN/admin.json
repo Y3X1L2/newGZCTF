@@ -839,7 +839,7 @@
     "search": "搜索当前页日志",
     "search_placeholder": "当前页事件、对象、消息或错误代码",
     "identity": "筛选当前页操作人或 IP",
-    "identity_placeholder": "当前页操作人 / IP",
+    "identity_placeholder": "操作人 / IP",
     "all_levels": "全部级别",
     "all_results": "全部结果",
     "result_filter": "筛选当前页结果",

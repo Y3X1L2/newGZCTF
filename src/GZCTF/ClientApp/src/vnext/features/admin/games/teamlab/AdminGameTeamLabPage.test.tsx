@@ -24,7 +24,7 @@ describe('AdminGameTeamLabPage', () => {
     vi.mocked(useGameTeamLab).mockReturnValue({
       state: { binding, rollout }, stateError: undefined,
       releases: [{ topologyId: 'topology-1', topologyName: '企业网络', releaseId: 'release-1', version: 3, networkCount: 4, assetCount: 9, publishedAt: 1 }],
-      releasesError: undefined,
+      releasesError: undefined, releasesLoading: false, refresh: vi.fn(),
       assets: [],
       assetsError: undefined, assetsLoading: false,
       isLoading: false, isRefreshing: false, mutateState: vi.fn(),
@@ -43,9 +43,15 @@ describe('AdminGameTeamLabPage', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('heading', { name: '比赛环境' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '渗透演练' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '场景版本' }))
     expect(screen.getByText('企业网络 v3')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '得分目标' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '考核目标' }))
+    expect(screen.getByText('暂无考核目标')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '添加目标' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '保存配置' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '队伍环境' }))
+    expect(screen.getByText('共 1 个环境 · 已就绪 1')).toBeInTheDocument()
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('row', { name: /Alpha/ }))
     expect(screen.getByRole('link', { name: '打开环境' })).toHaveAttribute('href', '/admin/teamlab?runtime=runtime-1')

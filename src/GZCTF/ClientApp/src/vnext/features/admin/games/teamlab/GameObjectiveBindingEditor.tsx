@@ -1,14 +1,12 @@
-import { ArrowDown, ArrowUp, Edit3, Flag, Plus, Save, Trash2 } from 'lucide-react'
+import { Plus, Save } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { TextField } from '../../../../shared/FormControls'
-import { ActionButton, InlineFeedback } from '../../../../shared/Interaction'
+import { ActionButton, DataTable, FilterBar, InlineFeedback, NumericField, ToolbarGroup } from '../../../../shared'
 import { errorMessage } from '../../../../shared/errors'
 import type {
   ReplaceTeamLabGameObjectivesRequest,
   TeamLabGameBinding,
-  TeamLabGameRollout,
+  TeamLabGameAsset,
 } from '../../api/teamlabGameAdminApi'
-import type { TeamLabGameAsset } from '../../api/teamlabGameAdminApi'
 import { GameObjectiveEditorDrawer } from './GameObjectiveEditorDrawer'
 import {
   createObjectiveDraft,
@@ -17,54 +15,52 @@ import {
   validateObjectiveDrafts,
   type GameObjectiveDraft,
 } from './gameObjectiveModel'
-import styles from './TeamLabGame.module.css'
+import { EditDeleteActions, ReorderButtons } from '../../shared/TableActions'
+import { TableIdentity } from '../../shared/TableIdentity'
+import layout from '../../shared/EditorLayout.module.css'
+
+function revision(binding: TeamLabGameBinding) {
+  return [binding.gameId, binding.topologyId, binding.activeReleaseId, binding.objectiveRevision].join(':')
+}
 
 export function GameObjectiveBindingEditor({
   binding,
-  rollout,
+  locked,
   assets,
   loading,
   onSave,
   onDirtyChange,
 }: {
-  binding: TeamLabGameBinding | null
-  rollout: TeamLabGameRollout | null
+  binding: TeamLabGameBinding
+  locked: boolean
   assets: readonly TeamLabGameAsset[]
   loading: boolean
   onSave: (request: ReplaceTeamLabGameObjectivesRequest) => Promise<TeamLabGameBinding>
   onDirtyChange?: (dirty: boolean) => void
 }) {
-  const [objectives, setObjectives] = useState<GameObjectiveDraft[]>(() => binding ? objectivesFromBinding(binding) : [])
-  const [maxResetCount, setMaxResetCount] = useState(binding?.maxResetCount ?? 0)
+  const [objectives, setObjectives] = useState<GameObjectiveDraft[]>(() => objectivesFromBinding(binding))
+  const [maxResetCount, setMaxResetCount] = useState(binding.maxResetCount)
   const [selected, setSelected] = useState<GameObjectiveDraft | null>(null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
-  const bindingVersion = binding
-    ? `${binding.gameId}:${binding.topologyId}:${binding.objectiveRevision}`
-    : null
+  const bindingVersion = revision(binding)
   const sourceBindingVersion = useRef(bindingVersion)
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
 
   useEffect(() => {
-    if (!binding) return
+    if (dirty || selected) return
     const bindingChanged = sourceBindingVersion.current !== bindingVersion
     if (!bindingChanged) return
     sourceBindingVersion.current = bindingVersion
     setObjectives(objectivesFromBinding(binding))
     setMaxResetCount(binding.maxResetCount)
-    if (bindingChanged) {
-      setDirty(false)
-      setSelected(null)
-      setFeedback(null)
-    }
-  }, [bindingVersion])
+    setFeedback(null)
+  }, [binding, bindingVersion, dirty, selected])
 
-  if (!binding) return null
-
-  const locked = Boolean(rollout?.preparationRequested && rollout.status !== 'completed')
-  const interactionLocked = locked || saving
+  const stale = dirty && sourceBindingVersion.current !== bindingVersion
+  const interactionLocked = locked || saving || loading || stale
   const changed = (next: GameObjectiveDraft[]) => {
     setObjectives(next)
     setDirty(true)
@@ -88,6 +84,7 @@ export function GameObjectiveBindingEditor({
     try {
       const updated = await onSave(toReplaceObjectivesRequest(
         objectives, maxResetCount, binding.objectiveRevision))
+      sourceBindingVersion.current = revision(updated)
       setObjectives(objectivesFromBinding(updated))
       setMaxResetCount(updated.maxResetCount)
       setDirty(false)
@@ -100,65 +97,49 @@ export function GameObjectiveBindingEditor({
   }
 
   return (
-    <section className={styles.objectiveSection} aria-labelledby="teamlab-objectives-title">
-      <header className={styles.sectionHeader}>
-        <div><h2 id="teamlab-objectives-title">得分目标</h2></div>
-        <div className={styles.objectiveHeaderActions}>
-          {dirty ? <span className={styles.unsavedMark}>有未保存修改</span> : null}
-          <ActionButton
-            disabled={interactionLocked || loading || assets.length === 0}
-            icon={<Plus size={16} />}
-            onClick={() => setSelected(createObjectiveDraft(assets, objectives))}
-            type="button"
-          >添加目标</ActionButton>
-          <ActionButton disabled={locked || loading || saving || !dirty} icon={<Save size={16} />} onClick={() => save()} tone="primary" type="button">
-            {saving ? '保存中' : '保存配置'}
-          </ActionButton>
-        </div>
-      </header>
-
-      {locked ? <InlineFeedback>当前批次已开始，结束并清理后才能修改得分目标。</InlineFeedback> : null}
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-
-      <div className={styles.objectiveSettings}>
-        <TextField
-          disabled={interactionLocked}
-          label="每队最大重置次数"
-          max={100}
-          min={0}
-          onValueChange={(value) => { setMaxResetCount(Number(value)); setDirty(true); setFeedback(null) }}
-          type="number"
-          value={maxResetCount}
-        />
-        <div className={styles.objectiveTotal}><Flag size={17} /><strong>{objectives.length}</strong><span>个目标</span><strong>{objectives.reduce((sum, item) => sum + item.score, 0)}</strong><span>总分</span></div>
-      </div>
-
-      {objectives.length ? (
-        <div className={styles.objectiveList}>
-          {objectives.map((objective, index) => (
-            <article className={styles.objectiveRow} key={objective.clientId}>
-              <div className={styles.objectiveOrder}>{index + 1}</div>
-              <div className={styles.objectiveIdentity}>
-                <strong>{objective.title}</strong>
-                <span><span>{objective.category}</span><span>{assets.find(asset => asset.id === objective.assetKey)?.name ?? "资产不可用"}</span></span>
-              </div>
-              <div className={styles.objectiveFacts}>
-                <strong>{objective.score}</strong><span>分</span>
-                <small>{objective.dynamic ? '动态 Flag' : '静态 Flag'}</small>
-                {!objective.visible ? <small>已隐藏</small> : null}
-              </div>
-              <div className={styles.objectiveRowActions}>
-                <button aria-label={`上移 ${objective.title}`} disabled={interactionLocked || index === 0} onClick={() => move(index, -1)} title="上移" type="button"><ArrowUp size={15} /></button>
-                <button aria-label={`下移 ${objective.title}`} disabled={interactionLocked || index === objectives.length - 1} onClick={() => move(index, 1)} title="下移" type="button"><ArrowDown size={15} /></button>
-                <button aria-label={`编辑 ${objective.title}`} disabled={interactionLocked} onClick={() => setSelected(objective)} title="编辑" type="button"><Edit3 size={15} /></button>
-                <button aria-label={`删除 ${objective.title}`} disabled={interactionLocked} onClick={() => changed(objectives.filter((item) => item.clientId !== objective.clientId))} title="删除" type="button"><Trash2 size={15} /></button>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className={styles.objectiveEmpty}><Flag size={20} /><span>尚未配置得分目标</span></div>
-      )}
+    <section className={layout.stack} aria-label="考核目标">
+      <FilterBar>
+        {locked ? <span>每队最大重置次数　{maxResetCount}</span> :
+          <NumericField disabled={interactionLocked} label="每队最大重置次数" placeholder="0"
+            onValueChange={value => { setMaxResetCount(Number(value)); setDirty(true); setFeedback(null) }}
+            value={maxResetCount || ''} />}
+        <ToolbarGroup>
+          <span className={layout.note}>{objectives.length} 个目标 · {objectives.reduce((sum, item) => sum + item.score, 0)} 分</span>
+          {!locked && <>
+            <ActionButton disabled={interactionLocked || !assets.length} icon={<Plus size={16} />}
+              onClick={() => setSelected(createObjectiveDraft(assets, objectives))}>添加目标</ActionButton>
+            <ActionButton disabled={interactionLocked || !dirty} icon={<Save size={16} />} onClick={save} tone="primary">
+              {saving ? '保存中' : '保存配置'}
+            </ActionButton>
+          </>}
+        </ToolbarGroup>
+      </FilterBar>
+      {stale && <InlineFeedback tone="danger">场景或目标已更新，请核对后重新编辑。
+        <ActionButton size="sm" onClick={() => setDirty(false)}>放弃草稿并加载最新配置</ActionButton>
+      </InlineFeedback>}
+      {feedback && <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback>}
+      <DataTable caption="考核目标" rows={objectives.map((item, index) => ({ ...item, index }))}
+        rowKey={row => row.clientId} emptyTitle="暂无考核目标" emptyDescription="为场景中的资产添加得分目标。"
+        columns={[
+          { id: 'order', header: '序号', width: 'compact', visibility: 'tablet', render: row => row.index + 1 },
+          { id: 'name', header: '目标', render: row => <TableIdentity title={row.title}
+            detail={assets.find(asset => asset.id === row.assetKey)?.name ?? (loading ? '正在读取资产' : '资产不可用')} /> },
+          { id: 'category', header: '分类', visibility: 'desktop', width: 'compact', render: row => row.category },
+          { id: 'type', header: 'Flag', visibility: 'tablet', width: 'compact', render: row => row.dynamic ? '动态' : '静态' },
+          { id: 'score', header: '分值', width: 'compact', render: row => row.score },
+          { id: 'status', header: '可见性', width: 'compact', visibility: 'tablet', render: row => row.visible ? '公开' : '隐藏' },
+          {
+            id: 'actions', header: locked ? '状态' : '操作', width: 'compact', align: 'right',
+            render: row => locked ? (row.checkpoint ? '关键检查点' : '已锁定') : (
+              <EditDeleteActions name={row.title} disabled={interactionLocked}
+                onEdit={() => setSelected(objectives[row.index])}
+                onDelete={() => changed(objectives.filter(item => item.clientId !== row.clientId))}>
+                <ReorderButtons name={row.title} index={row.index} count={objectives.length}
+                  disabled={interactionLocked} onMove={direction => move(row.index, direction)} />
+              </EditDeleteActions>
+            ),
+          },
+        ]} />
 
       <GameObjectiveEditorDrawer
         assets={assets}

@@ -33,6 +33,43 @@ describe('useGameInstance', () => {
     vi.restoreAllMocks()
   })
 
+  it('replaces a Docker instance only after deletion succeeds, using the returned entry', async () => {
+    const release = vi.spyOn(gamePlayerApi, 'destroyContainer').mockResolvedValue(undefined)
+    const allocate = vi.spyOn(gamePlayerApi, 'createInstance').mockResolvedValue({
+      entry: 'new.example.test:9090', entryStatus: ContainerEntryStatus.Ready,
+    })
+    const updateChallenge = vi.fn()
+    const { result } = renderHook(() => useGameInstance({
+      challenge: dockerChallenge('old.example.test:8080'), gameId: 23,
+      refreshChallenge: vi.fn(), updateChallenge,
+    }))
+    await act(async () => { await result.current.reset!() })
+    expect(release).toHaveBeenCalledWith(23, 19)
+    expect(allocate).toHaveBeenCalledWith(23, 19)
+    expect(release.mock.invocationCallOrder[0]).toBeLessThan(allocate.mock.invocationCallOrder[0])
+    expect(updateChallenge.mock.calls.map(([v]) => v.context.instanceEntry)).toEqual([null, 'new.example.test:9090'])
+    expect(result.current.phase).toBe('running')
+  })
+
+  it('preserves the existing instance after rejected deletion, then exposes a failed replacement for retry', async () => {
+    vi.spyOn(gamePlayerApi, 'destroyContainer').mockRejectedValueOnce(new Error('删除被拒绝')).mockResolvedValue(undefined)
+    const allocate = vi.spyOn(gamePlayerApi, 'createInstance').mockRejectedValue(new Error('暂时无法分配'))
+    const updateChallenge = vi.fn()
+    const { result } = renderHook(() => useGameInstance({
+      challenge: dockerChallenge('old.example.test:8080'), gameId: 23,
+      refreshChallenge: vi.fn(), updateChallenge,
+    }))
+    await act(async () => { await result.current.reset!() })
+    expect(allocate).not.toHaveBeenCalled()
+    expect(updateChallenge).not.toHaveBeenCalled()
+    expect(result.current.phase).toBe('running')
+    expect(result.current.error).toMatch(/原实例销毁未获确认/)
+    await act(async () => { await result.current.reset!() })
+    expect(updateChallenge.mock.calls[0][0].context.instanceEntry).toBeNull()
+    expect(result.current.phase).toBe('failed')
+    expect(result.current.error).toMatch(/原实例已销毁，新实例创建失败/)
+  })
+
   it('keeps provisioning until the server confirms the public entry', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-20T08:00:00Z'))

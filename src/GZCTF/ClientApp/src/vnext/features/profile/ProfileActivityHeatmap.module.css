@@ -1,0 +1,47 @@
+.heatmapYear {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(7, auto);
+  gap: clamp(1px, 0.18vw, 3px);
+}
+
+.heatCell,
+.heatCellOutside {
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+
+.heatCell {
+  composes: inkCell from "../../shared/HeatmapInk.module.css";
+  display: block;
+}
+
+.heatCell:focus-visible {
+  outline: 2px solid var(--yn-color-focus);
+  outline-offset: 1px;
+}
+
+.heatmapFooter,
+.metrics,
+.heatLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yn-space-2);
+}
+
+.heatmapFooter {
+  justify-content: space-between;
+  margin-top: var(--yn-space-4);
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+}
+
+.heatLegend {
+  gap: 3px;
+}
+
+.heatLegend .heatCell {
+  width: 10px;
+}

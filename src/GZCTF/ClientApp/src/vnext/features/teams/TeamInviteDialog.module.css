@@ -1,0 +1,28 @@
+.invite {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--yn-space-4);
+}
+.code {
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--yn-space-3);
+  border: 0;
+  border-block: 1px dashed var(--yn-color-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--yn-color-text);
+  font: 500 clamp(15px, 1.5vw, 20px) / 1.5 var(--yn-font-mono);
+  text-overflow: ellipsis;
+}
+.code:focus { text-overflow: clip; }
+.code:focus-visible {
+  border-radius: var(--yn-radius-sm);
+  box-shadow: none;
+  outline: 2px solid var(--yn-color-focus);
+  outline-offset: 2px;
+}
+.error { display: block; color: var(--yn-color-danger); }
+.note { color: var(--yn-color-muted); }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--yn-space-2); }

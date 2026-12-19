@@ -1,3 +1,4 @@
+import { TableIdentity } from '../shared/TableIdentity'
 import { useMemo } from 'react'
 import {
   AwdpAttackLog,
@@ -18,12 +19,7 @@ export function AwdpPatchLogPanel({ patches }: { patches: AwdpPatchSubmission[] 
         header: '战队 / 服务',
         width: 'wide',
         render: (item) => (
-          <div className={styles.identity}>
-            <strong>{item.teamName}</strong>
-            <small>
-              {item.serviceName} · 第 {item.roundNumber} 轮
-            </small>
-          </div>
+          <TableIdentity title={item.teamName} detail={item.serviceName + ' · 第 ' + item.roundNumber + ' 轮'} />
         ),
       },
       {
@@ -34,7 +30,7 @@ export function AwdpPatchLogPanel({ patches }: { patches: AwdpPatchSubmission[] 
         render: (item) => <span className={styles.mono}>{formatAwdpTime(item.submittedAt)}</span>,
       },
       {
-        id: 'checker',
+        id: 'checker', visibility: 'tablet',
         header: 'Checker',
         width: 'medium',
         render: (item) => {
@@ -43,7 +39,7 @@ export function AwdpPatchLogPanel({ patches }: { patches: AwdpPatchSubmission[] 
         },
       },
       {
-        id: 'exp',
+        id: 'exp', visibility: 'tablet',
         header: 'Exp',
         width: 'medium',
         render: (item) => {
@@ -86,9 +82,9 @@ export function AwdpAttackLogPanel({ logs }: { logs: AwdpAttackLog[] }) {
         visibility: 'desktop',
         render: (item) => <span className={styles.mono}>{formatAwdpTime(item.time)}</span>,
       },
-      { id: 'attacker', header: '攻击方', width: 'wide', render: (item) => <strong>{item.attackerTeam}</strong> },
-      { id: 'victim', header: '目标方', width: 'wide', render: (item) => item.victimTeam },
-      { id: 'service', header: '服务', width: 'wide', render: (item) => item.serviceName },
+      { id: 'attacker', header: '攻击方', width: 'medium', render: (item) => <strong>{item.attackerTeam}</strong> },
+      { id: 'victim', header: '目标方', width: 'medium', render: (item) => item.victimTeam },
+      { id: 'service', header: '服务', width: 'medium', render: (item) => item.serviceName },
       {
         id: 'points',
         header: '得分',
@@ -121,11 +117,11 @@ export function AwdpScoreboardPanel({ scoreboard }: { scoreboard: AwdpScore[] })
         render: (item) => <strong className={styles.mono}>#{item.rank}</strong>,
       },
       { id: 'team', header: '战队', width: 'wide', render: (item) => <strong>{item.teamName}</strong> },
-      { id: 'attack', header: '攻击', width: 'medium', render: (item) => item.attackScore },
-      { id: 'sla', header: 'SLA', width: 'medium', render: (item) => item.slaScore },
-      { id: 'patch', header: '修补', width: 'medium', render: (item) => item.patchScore },
+      { id: 'attack', visibility: 'tablet', header: '攻击', width: 'medium', render: (item) => item.attackScore },
+      { id: 'sla', visibility: 'tablet', header: 'SLA', width: 'medium', render: (item) => item.slaScore },
+      { id: 'patch', visibility: 'tablet', header: '修补', width: 'medium', render: (item) => item.patchScore },
       {
-        id: 'penalty',
+        id: 'penalty', visibility: 'tablet',
         header: '扣分',
         width: 'medium',
         render: (item) => (item.penaltyScore ? `-${item.penaltyScore}` : 0),

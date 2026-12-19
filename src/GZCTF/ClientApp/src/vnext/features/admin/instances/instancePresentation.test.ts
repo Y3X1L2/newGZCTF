@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { GlobalInstanceItem } from '../api'
-import { canDestroyInstance, instanceContextLabel, instanceStatusMeta } from './instancePresentation'
+import {
+  canDestroyInstance,
+  instanceContextLabel,
+  instanceStatusMeta,
+  matchesInstance,
+  resourceKey,
+} from './instancePresentation'
 
 function instance(overrides: Partial<GlobalInstanceItem> = {}): GlobalInstanceItem {
   return {
@@ -36,6 +42,19 @@ function instance(overrides: Partial<GlobalInstanceItem> = {}): GlobalInstanceIt
 }
 
 describe('instance presentation', () => {
+  it('distinguishes resources with identical IDs across nodes and types', () => {
+    expect(resourceKey(instance())).not.toBe(resourceKey(instance({ nodeId: 'node-2' })))
+    expect(resourceKey(instance())).not.toBe(resourceKey(instance({ kind: 'vm' })))
+  })
+
+  it('combines the type filter with ID, owner and context searches', () => {
+    const row = instance({ teamName: 'Team Ink', gameTitle: '训练赛' })
+    expect(matchesInstance(row, row.id, '')).toBe(true)
+    expect(matchesInstance(row, 'ink', 'container')).toBe(true)
+    expect(matchesInstance(row, '训练赛', 'container')).toBe(true)
+    expect(matchesInstance(row, 'ink', 'vm')).toBe(false)
+  })
+
   it('surfaces abnormal states before generic active state', () => {
     expect(instanceStatusMeta(instance({ status: 'Orphaned' }))).toMatchObject({ label: '孤儿资源', tone: 'danger' })
   })

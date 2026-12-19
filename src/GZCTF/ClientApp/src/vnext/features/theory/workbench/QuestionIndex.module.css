@@ -1,0 +1,94 @@
+.indexContent {
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-4);
+}
+.indexGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: var(--yn-space-2);
+}
+.indexItem {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  min-height: 50px;
+  padding: 5px 7px;
+  border: 1px solid var(--yn-color-border);
+  border-radius: var(--yn-radius-sm);
+  background: transparent;
+  color: var(--yn-color-text);
+  cursor: pointer;
+  transition:
+    border-color var(--yn-motion-fast),
+    background var(--yn-motion-fast);
+}
+.indexNumber {
+  font: 500 var(--yn-font-md) var(--yn-font-mono);
+}
+.indexType {
+  font-size: var(--yn-font-xs);
+}
+.indexIcon,
+.bookmark {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+}
+.bookmark {
+  top: auto;
+  bottom: 3px;
+}
+.indexItem[data-state='answered'],
+.swatch[data-state='answered'] {
+  background: var(--yn-color-surface-stone);
+}
+.indexItem[data-state='review'],
+.swatch[data-state='review'] {
+  color: var(--yn-color-warning);
+  background: var(--yn-color-warning-soft);
+}
+.indexItem[data-state='correct'],
+.swatch[data-state='correct'] {
+  color: var(--yn-color-brand-strong);
+  background: var(--yn-color-brand-soft);
+}
+.indexItem:is([data-state='incorrect'], [data-state='unanswered']),
+.swatch[data-state='incorrect'] {
+  color: var(--yn-color-danger);
+  background: var(--yn-color-danger-soft);
+}
+.indexItem[aria-current='step'],
+.swatch[data-state='current'] {
+  background: var(--yn-color-control-strong);
+  color: var(--yn-color-control-strong-text);
+  border-color: var(--yn-color-control-strong);
+}
+.indexLegend,
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.indexLegend {
+  flex-wrap: wrap;
+  gap: var(--yn-space-2) var(--yn-space-3);
+  font-size: var(--yn-font-xs);
+  color: var(--yn-color-muted);
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: 2px;
+}
+@media (hover: hover) {
+  .indexItem:hover {
+    border-color: var(--yn-color-text);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .indexItem {
+    transition: none;
+  }
+}

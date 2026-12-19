@@ -1,26 +1,27 @@
-import { ArrowRight, Plus, Search, Server } from 'lucide-react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { NodeCapability, NodeStatus } from '@Api'
-import { ActionButton } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
+import {
+  ActionButton,
+  DataTable,
+  FilterBar,
+  PageShell,
+  PopoverSelect,
+  SearchInput,
+  StatusBadge,
+  type DataColumn,
+} from '../../../shared'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
 import type { NodeSummary } from '../api'
-import {
-  AdminPageHeader,
-  DataTable,
-  FilterToolbar,
-  MetricItem,
-  MetricStrip,
-  PaginationBar,
-  ResourceMeter,
-  StatusBadge,
-  ToolbarGroup,
-  type AdminDataColumn,
-} from '../shared/AdminWorkbench'
-import { useAdminQueryState } from '../shared/useAdminQueryState'
+import table from '../shared/AdminTable.module.css'
+import { AdminListState, AdminPageHeader } from '../shared/AdminWorkbench'
+import { TableIdentity } from '../shared/TableIdentity'
+import { useAdminListNavigation } from '../shared/useAdminListNavigation'
+import { useAdminLocalPage, useAdminQueryState } from '../shared/useAdminQueryState'
 import styles from './AdminNodesPage.module.css'
 import { NodeRegistrationDialog } from './NodeRegistrationDialog'
+import { SlotMeters } from './NodeResourceUsage'
+import { formatLoad, slotUsage, telemetrySample } from './nodeTelemetry'
 import { formatHeartbeat, hasNodeCapability, nodeStatusMeta, useAdminNodes } from './useAdminNodes'
 
 const PAGE_SIZE = 20
@@ -40,245 +41,137 @@ function matchesCapability(node: NodeSummary, value: string | null) {
   return true
 }
 
+const statusOptions = [
+  { label: '全部状态', value: '' },
+  ...[NodeStatus.Online, NodeStatus.Busy, NodeStatus.Error, NodeStatus.Offline, NodeStatus.Unknown].map((status) => ({
+    value: String(status),
+    label: nodeStatusMeta(status).label,
+  })),
+]
+const capabilityOptions = [
+  { label: '全部能力', value: '' },
+  { label: 'Docker', value: 'docker' },
+  { label: 'KVM', value: 'kvm' },
+  { label: '不可调度', value: 'unschedulable' },
+]
+
+const columns: DataColumn<NodeSummary>[] = [
+  {
+    id: 'identity',
+    header: '节点',
+    cellClassName: table.name,
+    render: (node) => <TableIdentity title={node.name} detail={capabilityText(node)} />,
+  },
+  {
+    id: 'load',
+    header: '实时负载',
+    visibility: 'desktop',
+    render: (node) => {
+      const current = telemetrySample([node])
+      return current ? (
+        <div className={styles.cell}>
+          CPU {formatLoad(current.cpu)}
+          <span>内存 {formatLoad(current.memory)}</span>
+        </div>
+      ) : (
+        '暂无读数'
+      )
+    },
+  },
+  {
+    id: 'capacity',
+    header: '槽位占用（含预留）',
+    visibility: 'desktop',
+    cellClassName: table.detail,
+    render: (node) => (
+      <div className={styles.slots}>
+        <SlotMeters slots={slotUsage([node])} />
+      </div>
+    ),
+  },
+  { id: 'heartbeat', header: '最后心跳', visibility: 'wide', render: (node) => formatHeartbeat(node.lastHeartbeat) },
+  {
+    id: 'status',
+    header: '状态',
+    width: 'compact',
+    render: (node) => {
+      const status = nodeStatusMeta(node.status)
+      return (
+        <div className={styles.status}>
+          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          {node.isSchedulable ? '参与调度' : '暂停调度'}
+        </div>
+      )
+    },
+  },
+]
+
 export function AdminNodesPage() {
-  const navigate = useNavigate()
-  const queryState = useAdminQueryState(PAGE_SIZE)
-  const [query, setQuery] = useState(queryState.params.get('q') ?? '')
-  const [registerOpen, setRegisterOpen] = useState(false)
-  const { nodes, error, isLoading, mutate } = useAdminNodes()
-
   useVNextPageTitle('节点管理')
-
-  useEffect(() => setQuery(queryState.params.get('q') ?? ''), [queryState.params])
-
-  useEffect(() => {
-    const current = queryState.params.get('q') ?? ''
-    if (query.trim() === current) return undefined
-    const timer = window.setTimeout(() => queryState.update({ q: query.trim() || null }, { replace: true }), 250)
-    return () => window.clearTimeout(timer)
-  }, [query, queryState])
-
-  const filtered = useMemo(() => {
-    const keyword = (queryState.params.get('q') ?? '').trim().toLocaleLowerCase('zh-CN')
-    const status = queryState.params.get('status')
-    const capability = queryState.params.get('capability')
-    return (nodes ?? []).filter((node) => {
-      const statusMatches = !status || String(node.status) === status
-      const keywordMatches =
-        !keyword ||
-        `${node.name} ${node.hostAddress} ${capabilityText(node)}`.toLocaleLowerCase('zh-CN').includes(keyword)
-      return statusMatches && keywordMatches && matchesCapability(node, capability)
-    })
-  }, [nodes, queryState.params])
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const page = Math.min(queryState.page, pageCount)
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  useEffect(() => {
-    if (queryState.page <= pageCount) return
-    queryState.update({ page: pageCount <= 1 ? null : pageCount }, { replace: true, resetPage: false })
-  }, [pageCount, queryState])
-
-  const metrics = useMemo(() => {
-    const source = nodes ?? []
-    return {
-      online: source.filter((node) => node.status === NodeStatus.Online || node.status === NodeStatus.Busy).length,
-      dockerUsed: source.reduce((total, node) => total + node.allocatedContainers, 0),
-      dockerMax: source.reduce((total, node) => total + node.maxContainers, 0),
-      vmUsed: source.reduce((total, node) => total + node.allocatedVms, 0),
-      vmMax: source.reduce((total, node) => total + node.maxVms, 0),
-      alerts: source.filter(
-        (node) =>
-          node.status === NodeStatus.Error || node.status === NodeStatus.Offline || node.unschedulableReasons.length > 0
-      ).length,
-    }
-  }, [nodes])
-
-  const columns: AdminDataColumn<NodeSummary>[] = [
-    {
-      id: 'identity',
-      header: '节点',
-      width: 'wide',
-      render: (node) => (
-        <div className={styles.nodeIdentity}>
-          <span>
-            <Server size={17} />
-          </span>
-          <div>
-            <strong>{node.name}</strong>
-            <small>{node.isLocal ? '本地节点' : node.hostAddress}</small>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'status',
-      header: '状态',
-      width: 'compact',
-      render: (node) => {
-        const meta = nodeStatusMeta(node.status)
-        return (
-          <div className={styles.statusStack}>
-            <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
-            <small>{node.isSchedulable ? '参与调度' : '暂停调度'}</small>
-          </div>
-        )
-      },
-    },
-    {
-      id: 'capability',
-      header: '运行能力',
-      width: 'medium',
-      visibility: 'desktop',
-      render: (node) => <span className={styles.capability}>{capabilityText(node)}</span>,
-    },
-    {
-      id: 'capacity',
-      header: '容量',
-      width: 'wide',
-      visibility: 'desktop',
-      render: (node) => (
-        <div className={styles.capacityCell}>
-          <ResourceMeter label="Docker" max={node.maxContainers} value={node.allocatedContainers} />
-          <ResourceMeter label="VM" max={node.maxVms} value={node.allocatedVms} />
-        </div>
-      ),
-    },
-    {
-      id: 'ports',
-      header: '端口池',
-      width: 'medium',
-      visibility: 'wide',
-      render: (node) => (
-        <div className={styles.portCell}>
-          <strong>
-            {node.usedPorts} / {node.totalPorts}
-          </strong>
-          <small>
-            {node.portPoolMode} · {node.portPoolStart}-{node.portPoolEnd}
-          </small>
-        </div>
-      ),
-    },
-    {
-      id: 'heartbeat',
-      header: '最后心跳',
-      width: 'medium',
-      visibility: 'wide',
-      render: (node) => <span className={styles.mono}>{formatHeartbeat(node.lastHeartbeat)}</span>,
-    },
-    {
-      id: 'action',
-      header: '操作',
-      width: 'compact',
-      align: 'right',
-      render: (node) => (
-        <button
-          aria-label={`打开 ${node.name}`}
-          className={styles.iconButton}
-          onClick={() => navigate(`/admin/nodes/${node.id}`)}
-          type="button"
-        >
-          <ArrowRight size={16} />
-        </button>
-      ),
-    },
-  ]
-
+  const query = useAdminQueryState(PAGE_SIZE)
+  const list = useAdminListNavigation('nodes', query.getSearch)
+  const [registerOpen, setRegisterOpen] = useState(false)
+  const { nodes, error, mutate } = useAdminNodes()
+  const search = query.params.get('q') ?? ''
+  const keyword = search.trim().toLowerCase()
+  const status = statusOptions.find((o) => o.value === query.params.get('status'))?.value ?? ''
+  const capability = capabilityOptions.find((o) => o.value === query.params.get('capability'))?.value ?? ''
+  const filtered = nodes?.filter(
+    (node) =>
+      (!status || String(node.status) === status) &&
+      matchesCapability(node, capability) &&
+      [node.name, node.hostAddress, capabilityText(node)].some((text) => text.toLowerCase().includes(keyword))
+  )
+  const page = useAdminLocalPage(filtered, query, PAGE_SIZE)
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
-        actions={<>
-          <ActionButton icon={<Plus size={16} />} onClick={() => setRegisterOpen(true)} tone="primary" type="button">
+        title="节点管理"
+        actions={
+          <ActionButton icon={<Plus size={16} />} onClick={() => setRegisterOpen(true)} tone="primary">
             添加节点
           </ActionButton>
-        </>}
-        eyebrow="RUNTIME FLEET"
-        title="节点管理"
+        }
       />
-
-      <MetricStrip>
-        <MetricItem
-          detail={`共 ${nodes?.length ?? 0} 个节点`}
-          label="在线节点"
-          tone={metrics.online ? 'success' : 'warning'}
-          value={metrics.online}
+      <FilterBar layout="search">
+        <SearchInput
+          label="搜索节点"
+          placeholder="搜索节点名称、地址或能力"
+          shape="rounded"
+          value={search}
+          onValueChange={(q) => query.update({ q }, { replace: true })}
         />
-        <MetricItem
-          detail={`${metrics.dockerUsed} 个槽位已占用`}
-          label="Docker 容量"
-          value={`${metrics.dockerUsed} / ${metrics.dockerMax}`}
+        <PopoverSelect
+          label="节点状态"
+          shape="rounded"
+          options={statusOptions}
+          value={status}
+          onChange={(status) => query.update({ status })}
         />
-        <MetricItem
-          detail={`${metrics.vmUsed} 个槽位已占用`}
-          label="VM 容量"
-          value={`${metrics.vmUsed} / ${metrics.vmMax}`}
+        <PopoverSelect
+          label="运行能力"
+          shape="rounded"
+          options={capabilityOptions}
+          value={capability}
+          onChange={(capability) => query.update({ capability })}
         />
-        <MetricItem
-          detail="离线、异常或不可调度"
-          label="运行告警"
-          tone={metrics.alerts ? 'danger' : 'neutral'}
-          value={metrics.alerts}
+      </FilterBar>
+      <AdminListState
+        name="节点"
+        request={{ data: nodes, error, mutate }}
+        pagination={{ page: page.page, pageCount: page.pageCount, onPageChange: query.setPage }}
+      >
+        <DataTable
+          caption="运行节点列表"
+          columns={columns}
+          rows={page.rows}
+          rowKey={(node) => node.id}
+          rowRef={node => list.rowRef(node.id)}
+          onRowClick={node => list.open('/admin/nodes/' + encodeURIComponent(node.id), node.id)}
+          emptyTitle="没有符合条件的节点"
+          emptyDescription="调整名称、状态或能力筛选后重试。"
         />
-      </MetricStrip>
-
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search aria-hidden="true" size={16} />
-            <input
-              aria-label="搜索节点"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)}
-              placeholder="搜索节点名称、地址或能力"
-              type="search"
-              value={query}
-            />
-          </label>
-          <select
-            aria-label="节点状态"
-            onChange={(event) => queryState.update({ status: event.currentTarget.value || null })}
-            value={queryState.params.get('status') ?? ''}
-          >
-            <option value="">全部状态</option>
-            <option value={NodeStatus.Online}>在线</option>
-            <option value={NodeStatus.Busy}>繁忙</option>
-            <option value={NodeStatus.Offline}>离线</option>
-            <option value={NodeStatus.Error}>异常</option>
-            <option value={NodeStatus.Unknown}>未知</option>
-          </select>
-          <select
-            aria-label="节点能力"
-            onChange={(event) => queryState.update({ capability: event.currentTarget.value || null })}
-            value={queryState.params.get('capability') ?? ''}
-          >
-            <option value="">全部能力</option>
-            <option value="docker">Docker</option>
-            <option value="kvm">KVM</option>
-            <option value="unschedulable">不可调度</option>
-          </select>
-        </ToolbarGroup>
-      </FilterToolbar>
-
-      {isLoading ? (
-        <DataState description="正在读取节点心跳、容量和调度能力。" loading title="节点列表加载中" />
-      ) : error ? (
-        <DataState description="节点接口暂时不可用，请检查平台与 Agent 状态。" title="节点列表加载失败" />
-      ) : (
-        <>
-          <DataTable
-            caption="运行节点列表"
-            columns={columns}
-            emptyDescription="调整名称、状态或能力筛选后重试。"
-            emptyTitle="没有符合条件的节点"
-            onRowClick={(node) => navigate(`/admin/nodes/${node.id}`)}
-            rowKey={(node) => node.id}
-            rows={visible}
-          />
-          <PaginationBar onPageChange={queryState.setPage} page={page} pageCount={pageCount} total={filtered.length} />
-        </>
-      )}
-
+      </AdminListState>
       <NodeRegistrationDialog
         onClose={() => setRegisterOpen(false)}
         onCompleted={async () => {
@@ -286,6 +179,6 @@ export function AdminNodesPage() {
         }}
         open={registerOpen}
       />
-    </div>
+    </PageShell>
   )
 }

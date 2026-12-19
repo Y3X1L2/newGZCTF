@@ -100,7 +100,7 @@ export function adminLogObject(log: AdminLogEntry, text: LogText) {
     recordedName(log, displayName(log.resourceDisplayName), 'resource', text) ||
     (type === 'node' ? adminLogNode(log, text) : null)
   if (type) return name ? `${text(`resource.${type}`)} · ${name}` : text(`resource_missing.${type}`)
-  return name || text(log.resourceId ? 'object.unnamed' : 'object.unrecorded')
+  return name || (log.resourceId ? text('object.unnamed') : null)
 }
 
 export function adminLogIp(log: AdminLogEntry, text: LogText) {
@@ -130,6 +130,20 @@ export function adminLogTitle(log: AdminLogEntry, text: LogText) {
   return log.msg?.trim() || text('event.legacy')
 }
 
+export const adminLogOutcomes = [
+  'Started',
+  'Pending',
+  'Blocked',
+  'Succeeded',
+  'Failed',
+  'Cancelled',
+  'Recovered',
+  'Observed',
+  'Degraded',
+  'Unknown',
+] as const
+const outcomeKeys = new Set(adminLogOutcomes.map((value) => value.toLowerCase()))
+
 export function adminLogResult(log: AdminLogEntry, text: LogText) {
   const historicalImplicitSuccess =
     !log.actorKind || log.actorKind.toLowerCase() === 'unknown'
@@ -145,21 +159,9 @@ export function adminLogResult(log: AdminLogEntry, text: LogText) {
         exit: 'cancelled',
         denied: 'blocked',
         unhealthy: 'failed',
-        degraded: 'degraded',
       } as Record<string, string>
     )[value] || value
-  const known = [
-    'started',
-    'pending',
-    'blocked',
-    'succeeded',
-    'failed',
-    'cancelled',
-    'recovered',
-    'observed',
-    'degraded',
-    'unknown',
-  ].includes(normalized)
+  const known = outcomeKeys.has(normalized)
   const tone: AdminStatusTone = ['failed', 'blocked'].includes(normalized)
     ? 'danger'
     : ['succeeded', 'recovered'].includes(normalized)
@@ -169,7 +171,11 @@ export function adminLogResult(log: AdminLogEntry, text: LogText) {
         : normalized === 'started'
           ? 'info'
           : 'neutral'
-  return { label: known ? text(`result.${normalized}`) : log.outcome || log.status || text('result.unknown'), tone }
+  return {
+    key: normalized,
+    label: known ? text(`result.${normalized}`) : log.outcome || log.status || text('result.unknown'),
+    tone,
+  }
 }
 
 export function adminLogSeverity(log: AdminLogEntry, text: LogText) {

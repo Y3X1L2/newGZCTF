@@ -3,7 +3,6 @@
     "src/components/admin/nodes/NodeResourcePanel.tsx": 700,
     "src/components/admin/nodes/NodesPage.tsx": 350,
     "src/components/training/course-detail/CourseDetailPage.tsx": 1900,
-    "src/vnext/features/admin/awdp/useAdminAwdpController.ts": 180,
     "src/vnext/features/admin/games/challenges/AdminChallengeRuntimePanel.tsx": 170,
     "src/vnext/features/games/awdp/useAwdpWorkspaceController.ts": 180,
     "src/vnext/features/settings/ProfileSettings.tsx": 220,
@@ -19,8 +18,7 @@
   "pageLineBudgets": {
     "src/pages/admin/nodes/Index.tsx": 10,
     "src/pages/training/courses/[courseId]/Index.tsx": 10,
-    "src/vnext/features/admin/awdp/AdminAwdpPage.tsx": 230,
-    "src/vnext/features/admin/games/challenges/AdminChallengeEditorPage.tsx": 610,
+    "src/vnext/features/admin/games/challenges/AdminChallengeEditorPage.tsx": 310,
     "src/vnext/features/games/awdp/AwdpWorkspacePage.tsx": 150,
     "src/vnext/features/settings/SettingsPage.tsx": 80,
     "src/vnext/features/teams/TeamsPage.tsx": 260,
@@ -28,6 +26,36 @@
   },
   "vnext": {
     "maxInlineStyles": 0,
-    "maxTsxLines": 650
+    "maxTsxLines": 650,
+    "sharedMaxCssLines": 220,
+    "featureMaxCssLines": 180,
+    "allowedSvgFiles": [
+      "src/vnext/features/games/GameFacts.tsx",
+      "src/vnext/features/games/challenges/ChallengeArt.tsx",
+      "src/vnext/features/games/scoreboard/ScoreboardArt.tsx",
+      "src/vnext/features/games/scoreboard/ScoreboardViews.tsx",
+      "src/vnext/features/home/HomeCardArt.tsx",
+      "src/vnext/features/home/HomeHeroArt.tsx",
+      "src/vnext/features/practice/PracticeJournalArt.tsx",
+      "src/vnext/features/profile/ProfileGrowthChart.tsx",
+      "src/vnext/features/profile/ProfileJournalArt.tsx",
+      "src/vnext/features/profile/ProfileSkillMap.tsx",
+      "src/vnext/features/teams/TeamOperationsArt.tsx"
+    ],
+    "legacyRawTableFiles": [
+      "src/vnext/features/games/awdp/AwdpActivityPanels.tsx",
+      "src/vnext/features/games/awdp/AwdpServiceTable.tsx"
+    ],
+    "legacyCssLineBudgets": {
+      "src/vnext/features/games/awdp/AwdpWorkspace.module.css": 707,
+      "src/vnext/features/games/teamlab/TeamLabWorkspacePage.module.css": 373
+    },
+    "legacyCssSelectorBudgets": {
+      "src/vnext/app/VNextState.module.css": 5,
+      "src/vnext/features/games/awdp/AwdpWorkspace.module.css": 108,
+      "src/vnext/features/games/teamlab/TeamLabWorkspacePage.module.css": 71,
+      "src/vnext/features/teamlab/NetlabWorkspace.module.css": 1
+    },
+    "legacyCssHexBudgets": {}
   }
 }

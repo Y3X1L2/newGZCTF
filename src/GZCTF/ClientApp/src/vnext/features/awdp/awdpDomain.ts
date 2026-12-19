@@ -118,11 +118,6 @@ export interface AwdpPlayerSnapshot {
   patchStatus: AwdpPatchState[]
 }
 
-export interface AwdpAdminSnapshot extends Omit<AwdpPlayerSnapshot, 'patchStatus'> {
-  services: AwdpService[]
-  patches: AwdpPatchSubmission[]
-}
-
 const numberOrZero = (value?: number | null) => (Number.isFinite(value) ? Number(value) : 0)
 const stringOrFallback = (value: string | null | undefined, fallback: string) => value?.trim() || fallback
 

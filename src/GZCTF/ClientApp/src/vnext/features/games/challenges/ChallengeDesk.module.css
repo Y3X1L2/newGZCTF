@@ -1,0 +1,90 @@
+.desk {
+  min-width: 0;
+  color: var(--yn-color-text);
+}
+
+.solveList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yn-space-2) var(--yn-space-4);
+  margin: 0;
+  padding: var(--yn-space-4) var(--dossier-inset) 0;
+  color: var(--yn-color-text-secondary);
+  list-style: none;
+}
+.solve {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  font: 500 var(--yn-font-sm) / 1.4 var(--yn-font-sans);
+  overflow-wrap: anywhere;
+}
+
+.reading {
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-5);
+  padding: var(--yn-space-5) var(--dossier-inset) var(--yn-space-6);
+}
+
+.prose { min-width: 0; overflow-wrap: anywhere; }
+.note { color: var(--yn-color-muted); font-size: var(--yn-font-xs); }
+
+.attachment {
+  display: inline-flex;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 42px;
+  align-items: center;
+  gap: var(--yn-space-2);
+  padding: 8px 14px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-color-surface-muted);
+  color: var(--yn-color-text);
+  font-size: var(--yn-font-sm);
+  overflow-wrap: anywhere;
+}
+
+.attachment:hover,
+.attachment:focus-visible { background: var(--yn-color-surface-stone); }
+
+.hint {
+  display: grid;
+  gap: var(--yn-space-1);
+  min-width: 0;
+  padding: var(--yn-space-3) var(--yn-space-4);
+  border: 1px dashed var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-sm);
+  background: var(--track-tint);
+}
+
+.hintTitle { margin: 0; color: var(--yn-color-text); font: 600 var(--yn-font-sm) / 1.5 var(--yn-font-sans); }
+
+.answer {
+  display: grid;
+  gap: var(--yn-space-3);
+  padding: var(--yn-space-4) var(--dossier-inset) var(--yn-space-5);
+  background: var(--yn-color-surface-muted);
+}
+
+.completed {
+  display: flex;
+  align-items: center;
+  gap: var(--yn-space-4);
+  margin: 0;
+  color: var(--yn-color-text);
+  font-size: var(--yn-font-md);
+  font-weight: 550;
+  line-height: 1.65;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.completed[data-partial] {
+  gap: var(--yn-space-2);
+  color: var(--yn-color-brand-strong);
+}

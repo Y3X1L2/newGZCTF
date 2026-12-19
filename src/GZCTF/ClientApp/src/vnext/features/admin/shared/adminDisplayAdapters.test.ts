@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ImageStatus, NodeCapability, NodeStatus } from '@Api'
-import { imageStatusMeta } from '../images/useAdminImages'
+import { imageStatusMeta } from './imageDisplay'
 import { hasNodeCapability, nodeStatusMeta } from '../nodes/useAdminNodes'
 
 describe('admin display adapters', () => {

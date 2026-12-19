@@ -2,7 +2,9 @@ import { DoorClosed, DoorOpen, PackageCheck, Power } from 'lucide-react'
 import { useState } from 'react'
 import { ActionButton, VNextConfirmDialog } from '../../../../shared/Interaction'
 import type { TeamLabGameBinding, TeamLabGameRollout } from '../../api/teamlabGameAdminApi'
-import styles from './TeamLabGame.module.css'
+import { SectionHeader, ToolbarGroup } from '../../../../shared'
+import layout from '../../shared/EditorLayout.module.css'
+import { rolloutDescription } from './teamLabGamePresentation'
 
 export function TeamLabRolloutControls({
   binding,
@@ -24,19 +26,23 @@ export function TeamLabRolloutControls({
   const [drainOpen, setDrainOpen] = useState(false)
   const prepared = rollout?.status === 'ready'
   const finished = rollout?.status === 'completed' || rollout?.status === 'draining'
-  const preparing = rollout?.status === 'preparing'
+  const canPrepare = !prepared && rollout?.status !== 'draining' && rollout?.status !== 'preparing'
+  const open = rollout && (rollout.desiredAccessOpen || rollout.counts.accessOpen > 0)
   return (
-    <section className={styles.controlSection} aria-labelledby="teamlab-controls-title">
-      <header className={styles.sectionHeader}><div><h2 id="teamlab-controls-title">比赛环境控制</h2></div></header>
-      <div className={styles.controlActions}>
-        <ActionButton disabled={!binding?.activeReleaseId || busy || configurationDirty || rollout?.status === 'draining' || preparing} icon={<PackageCheck size={16} />} onClick={() => onPrepare()} tone="primary" type="button">提前准备环境</ActionButton>
-        {rollout && (rollout.desiredAccessOpen || rollout.counts.accessOpen > 0) ? (
-          <ActionButton disabled={busy || finished} icon={<DoorClosed size={16} />} onClick={() => onAccess(false)} type="button">{rollout.desiredAccessOpen ? '关闭选手入口' : '重试关闭入口'}</ActionButton>
-        ) : (
-          <ActionButton disabled={!prepared || busy || finished} icon={<DoorOpen size={16} />} onClick={() => onAccess(true)} type="button">开放选手入口</ActionButton>
-        )}
-        <ActionButton disabled={!rollout || busy || rollout.status === 'completed' || rollout.status === 'draining'} icon={<Power size={16} />} onClick={() => setDrainOpen(true)} tone="danger" type="button">结束并清理</ActionButton>
-      </div>
+    <section className={layout.stack}>
+      <SectionHeader title={open ? '选手入口开放中' : '选手入口已关闭'}
+        description={rollout ? rolloutDescription(rollout.counts) : '为已通过审核的队伍准备独立环境。'} />
+      <ToolbarGroup>
+        {canPrepare && <ActionButton disabled={!binding?.activeReleaseId || busy || configurationDirty}
+          icon={<PackageCheck size={16} />} onClick={onPrepare} tone="primary">提前准备环境</ActionButton>}
+        {!finished && open && <ActionButton disabled={busy} icon={<DoorClosed size={16} />} onClick={() => onAccess(false)}>
+          {rollout.desiredAccessOpen ? '关闭选手入口' : '重试关闭入口'}
+        </ActionButton>}
+        {prepared && !open && <ActionButton disabled={busy} icon={<DoorOpen size={16} />} onClick={() => onAccess(true)}
+          tone="primary">开放选手入口</ActionButton>}
+        {rollout && !finished && <ActionButton disabled={busy} icon={<Power size={16} />} onClick={() => setDrainOpen(true)}
+          tone="danger">结束并清理</ActionButton>}
+      </ToolbarGroup>
       <VNextConfirmDialog
         confirmLabel="开始清理"
         description="关闭选手入口并删除所有队伍环境。"

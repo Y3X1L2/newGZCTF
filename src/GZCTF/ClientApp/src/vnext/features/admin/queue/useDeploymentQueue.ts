@@ -1,5 +1,5 @@
 import useSWR from 'swr'
-import { deploymentQueueAdminApi } from '../api'
+import { deploymentQueueAdminApi, type DeploymentTask } from '../api'
 import { activeDeploymentStatuses } from './deploymentQueuePresentation'
 
 export interface DeploymentQueueQuery {
@@ -10,12 +10,17 @@ export interface DeploymentQueueQuery {
 }
 
 export function deploymentQueueKey(query: DeploymentQueueQuery) {
-  return ['vnext:admin:deployment-queue', query.status ?? 'all', query.page, query.pageSize, query.cursor ?? ''] as const
+  return [
+    'vnext:admin:deployment-queue',
+    query.status ?? 'all',
+    query.page,
+    query.pageSize,
+    query.cursor ?? '',
+  ] as const
 }
 
 export function useDeploymentQueue(query: DeploymentQueueQuery) {
   const result = useSWR(deploymentQueueKey(query), () => deploymentQueueAdminApi.list(query), {
-    keepPreviousData: true,
     revalidateOnFocus: true,
     refreshWhenHidden: false,
     refreshInterval: (latest) =>
@@ -31,14 +36,18 @@ export function useDeploymentQueue(query: DeploymentQueueQuery) {
   }
 }
 
-export function useDeploymentTask(id: string | null) {
-  const result = useSWR(id ? ['vnext:admin:deployment-task', id] : null, () => deploymentQueueAdminApi.detail(id as string), {
-    revalidateOnFocus: false,
-  })
+export function useDeploymentTask(selected: DeploymentTask | null) {
+  const result = useSWR(
+    selected ? (['vnext:admin:deployment-task', selected.id, selected.statusKey, selected.stage] as const) : null,
+    ([, id]) => deploymentQueueAdminApi.detail(id),
+    {
+      revalidateOnFocus: false,
+    }
+  )
   return {
     task: result.data,
     error: result.error,
-    isLoading: Boolean(id) && !result.data && !result.error,
+    isLoading: Boolean(selected) && !result.data && !result.error,
     mutate: result.mutate,
   }
 }

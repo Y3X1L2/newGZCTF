@@ -1,33 +1,26 @@
-import { ExternalLink, Play, RefreshCw, Square } from 'lucide-react'
+import { ExternalLink, Play, Square } from 'lucide-react'
 import { ChallengeEditDetailModel, ContainerStatus, EnvironmentType } from '@Api'
+import { RefreshButton, ToolbarGroup } from '../../../../shared'
 import { ActionButton, InlineFeedback } from '../../../../shared/Interaction'
 import { externalEntryHref } from '../../../../shared/urls'
+import { challengeEnvironmentLabel } from '../../questions/challengeOptions'
+import { AdminFact } from '../../shared/AdminFact'
+import table from '../../shared/AdminTable.module.css'
 import { AdminEditorSection, StatusBadge } from '../../shared/AdminWorkbench'
-import { challengeEnvironmentLabel } from '../gamePresentation'
-import styles from './AdminChallengeEditorPage.module.css'
+import layout from '../../shared/EditorLayout.module.css'
+import { formatAdminDate } from '../../shared/adminFormat'
+import type { RuntimeOperation } from './useChallengeRuntime'
 
-export type RuntimeOperation = {
-  kind: 'create' | 'destroy'
-  startedAt: number
-  ticketId?: string
-}
-
-function runtimeStatus(status?: ContainerStatus) {
+function runtimeStatus(instance: ChallengeEditDetailModel['testContainer'], operation: RuntimeOperation | null) {
+  if (operation) {
+    const label = operation.kind === 'create' ? '创建排队中' : '销毁排队中'
+    return { label: operation.queuedAt === undefined ? '提交中' : label, tone: 'info' as const }
+  }
+  if (!instance) return { label: '未创建', tone: 'neutral' as const }
+  const status = instance.status
   if (status === ContainerStatus.Running) return { label: '运行中', tone: 'success' as const }
   if (status === ContainerStatus.Pending) return { label: '部署中', tone: 'info' as const }
   return { label: '已销毁', tone: 'neutral' as const }
-}
-
-function runtimeTime(value?: number) {
-  if (!value) return '—'
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(value)
 }
 
 interface AdminChallengeRuntimePanelProps {
@@ -35,7 +28,6 @@ interface AdminChallengeRuntimePanelProps {
   dirty: boolean
   operation: RuntimeOperation | null
   refreshing: boolean
-  containerChallenge: boolean
   draftEnvironment: EnvironmentType
   onCreate: () => Promise<void>
   onDestroy: () => Promise<void>
@@ -47,39 +39,29 @@ export function AdminChallengeRuntimePanel({
   dirty,
   operation,
   refreshing,
-  containerChallenge,
   draftEnvironment,
   onCreate,
   onDestroy,
   onRefresh,
 }: AdminChallengeRuntimePanelProps) {
   const testContainer = challenge.testContainer
-  const status = runtimeStatus(testContainer?.status)
+  const status = runtimeStatus(testContainer, operation)
   const entryHref = externalEntryHref(testContainer?.entry)
 
   return (
-    <AdminEditorSection
-      description="仅 Docker 题目支持创建测试实例。"
-      title="测试实例"
-    >
-      {draftEnvironment === EnvironmentType.Docker && containerChallenge ? (
-        <div className={styles.runtimePanel}>
-          <div className={styles.runtimeHeader}>
-            <div>
-              <StatusBadge pulse={Boolean(operation)} tone={operation ? 'info' : status.tone}>
-                {operation
-                  ? operation.kind === 'create'
-                    ? '创建排队中'
-                    : '销毁排队中'
-                  : testContainer
-                    ? status.label
-                    : '未创建'}
+    <AdminEditorSection description="仅 Docker 题目支持创建测试实例。" title="测试实例">
+      {draftEnvironment === EnvironmentType.Docker ? (
+        <>
+          <div className={layout.heading}>
+            <ToolbarGroup>
+              <StatusBadge pulse={Boolean(operation)} tone={status.tone}>
+                {status.label}
               </StatusBadge>
-              <span>
+              <span className={table.address}>
                 {challengeEnvironmentLabel(challenge.environment)} · {challenge.containerImage}
               </span>
-            </div>
-            <div className={styles.panelButtons}>
+            </ToolbarGroup>
+            <ToolbarGroup>
               <ActionButton
                 disabled={Boolean(operation) || Boolean(testContainer) || dirty}
                 icon={<Play size={16} />}
@@ -98,47 +80,36 @@ export function AdminChallengeRuntimePanel({
               >
                 销毁实例
               </ActionButton>
-              <ActionButton
-                disabled={refreshing}
-                icon={<RefreshCw size={16} />}
-                onClick={() => onRefresh()}
-                type="button"
-              >
-                刷新状态
-              </ActionButton>
-            </div>
+              <RefreshButton label="刷新状态" disabled={refreshing} onRefresh={onRefresh} />
+            </ToolbarGroup>
           </div>
           {dirty ? <InlineFeedback tone="danger">请先保存运行环境更改，再创建测试实例。</InlineFeedback> : null}
           {testContainer ? (
-            <div className={styles.runtimeFacts}>
-              <span>
-                <small>启动时间</small>
-                <strong>{runtimeTime(testContainer.startedAt)}</strong>
-              </span>
-              <span>
-                <small>预计停止</small>
-                <strong>{runtimeTime(testContainer.expectStopAt)}</strong>
-              </span>
-              <span>
-                <small>访问入口</small>
-                {entryHref ? (
-                  <a href={entryHref} rel="noreferrer noopener" target="_blank">
-                    打开实例 <ExternalLink size={14} />
-                  </a>
-                ) : (
-                  <strong>等待分配</strong>
-                )}
-              </span>
-            </div>
+            <dl className={layout.facts}>
+              <AdminFact label="启动时间" value={formatAdminDate(testContainer.startedAt)} />
+              <AdminFact label="预计停止" value={formatAdminDate(testContainer.expectStopAt)} />
+              <AdminFact
+                label="访问入口"
+                value={
+                  entryHref ? (
+                    <a className={table.entry} href={entryHref} rel="noreferrer noopener" target="_blank">
+                      打开实例 <ExternalLink size={14} />
+                    </a>
+                  ) : (
+                    '等待分配'
+                  )
+                }
+              />
+            </dl>
           ) : null}
-          {operation?.ticketId ? <code className={styles.ticket}>QUEUE {operation.ticketId}</code> : null}
-        </div>
-      ) : draftEnvironment === EnvironmentType.WindowsVM && containerChallenge ? (
-        <div className={styles.passiveEnvironment}>
+          {operation?.ticketId ? <code className={table.address}>队列编号 {operation.ticketId}</code> : null}
+        </>
+      ) : draftEnvironment === EnvironmentType.WindowsVM ? (
+        <InlineFeedback>
           后端尚未提供 Windows VM 管理员测试实例接口。请保存配置后，通过专用测试比赛验证选手实例流程。
-        </div>
+        </InlineFeedback>
       ) : (
-        <div className={styles.passiveEnvironment}>当前题目没有可测试的 Docker 环境。</div>
+        <InlineFeedback>当前题目没有可测试的 Docker 环境。</InlineFeedback>
       )}
     </AdminEditorSection>
   )

@@ -1,5 +1,6 @@
 import { FileUp, Flag, ShieldCheck } from 'lucide-react'
 import { FormEvent, useEffect, useState } from 'react'
+import { FileField, SelectField, TextField } from '../../../shared/FormControls'
 import { ActionButton } from '../../../shared/Interaction'
 import { AwdpPatchState, AwdpPhase, defenseMeta, patchMeta } from '../../awdp/awdpDomain'
 import styles from './AwdpWorkspace.module.css'
@@ -20,7 +21,6 @@ export function AwdpActionPanel({
   const [flag, setFlag] = useState('')
   const [serviceId, setServiceId] = useState(0)
   const [file, setFile] = useState<File | null>(null)
-  const [fileInputKey, setFileInputKey] = useState(0)
 
   useEffect(() => {
     if (!patchStatus.some((item) => item.serviceId === serviceId)) setServiceId(patchStatus[0]?.serviceId ?? 0)
@@ -34,7 +34,6 @@ export function AwdpActionPanel({
     event.preventDefault()
     if (file && (await onSubmitPatch(serviceId, file))) {
       setFile(null)
-      setFileInputKey((current) => current + 1)
     }
   }
   const currentPatch = patchStatus.find((item) => item.serviceId === serviceId)
@@ -49,16 +48,14 @@ export function AwdpActionPanel({
       </header>
       {phase === 'attack' ? (
         <form className={styles.actionForm} onSubmit={submitFlag}>
-          <label>
-            <span>攻击 Flag</span>
-            <input
-              autoComplete="off"
-              onChange={(event) => setFlag(event.currentTarget.value)}
-              placeholder="flag{...}"
-              type="password"
-              value={flag}
-            />
-          </label>
+          <TextField
+            label="攻击 Flag"
+            autoComplete="off"
+            onValueChange={setFlag}
+            placeholder="flag{...}"
+            type="password"
+            value={flag}
+          />
           <ActionButton loading={operation === 'flag'}
             disabled={!flag.trim() || operation === 'flag'}
             icon={<Flag size={16} />}
@@ -70,25 +67,17 @@ export function AwdpActionPanel({
         </form>
       ) : phase === 'patch' ? (
         <form className={styles.patchForm} onSubmit={submitPatch}>
-          <label>
-            <span>本队服务</span>
-            <select onChange={(event) => setServiceId(Number(event.currentTarget.value))} value={serviceId}>
-              {patchStatus.map((item) => (
-                <option key={item.serviceId} value={item.serviceId}>
-                  {item.serviceName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.fileField}>
-            <span>补丁包（.tgz / .tar.gz）</span>
-            <input
-              accept=".tgz,.tar.gz,application/gzip"
-              key={fileInputKey}
-              onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)}
-              type="file"
-            />
-          </label>
+          <SelectField label="本队服务" onValueChange={(value) => setServiceId(Number(value))} value={serviceId}>
+            {patchStatus.map((item) => (
+              <option key={item.serviceId} value={item.serviceId}>{item.serviceName}</option>
+            ))}
+          </SelectField>
+          <FileField
+            label="补丁包（.tgz / .tar.gz）"
+            accept=".tgz,.tar.gz,application/gzip"
+            file={file}
+            onChange={setFile}
+          />
           <ActionButton loading={operation === `patch:${serviceId}`}
             disabled={!serviceId || !file || operation === `patch:${serviceId}`}
             icon={<FileUp size={16} />}

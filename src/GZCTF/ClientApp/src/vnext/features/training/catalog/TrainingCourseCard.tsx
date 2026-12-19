@@ -1,56 +1,43 @@
-import { BookOpen, GraduationCap, UserRound } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { useId } from 'react'
 import { Link } from 'react-router'
-import { TrainingCourseModel } from '@Api'
-import { GeometricPoster, StatusPill } from '../../../shared/Primitives'
-import { courseProgress, courseStatusLabel, courseStatusTone, courseTeacherNames } from '../training'
+import { TrainingCourseEnrollmentStatus, type TrainingCourseModel } from '@Api'
+import { PosterImage } from '../../../shared'
+import { courseProgress, courseTeacherNames } from '../training'
 import styles from './TrainingCourseCard.module.css'
 
-function tagTone(index: number) {
-  return index % 3 === 1 ? 'info' : index % 3 === 2 ? 'warning' : 'neutral'
-}
-
-export function TrainingCourseCard({ course, compact = false }: { course: TrainingCourseModel; compact?: boolean }) {
-  const progress = courseProgress(course)
-  const id = course.id ?? 0
-  const title = course.title?.trim() || `课程 ${id}`
-
+export function TrainingCourseCard({ course }: { course: TrainingCourseModel }) {
+  const titleId = useId()
+  const footerId = useId()
+  const { total, completed, percent } = courseProgress(course)
+  const teacher = courseTeacherNames(course)
+  const enrolled = course.enrollmentStatus === TrainingCourseEnrollmentStatus.Approved || course.canLearn
+  const tags = [...new Set(course.tags?.map((tag) => tag?.trim().replace(/^#+\s*/, '')).filter(Boolean))].slice(0, 2)
   return (
-    <Link className={`${styles.card} ${compact ? styles.cardCompact : ''}`} to={`/training/courses/${id}`}>
-      <div className={styles.poster}>
-        <GeometricPoster alt={`${title}课程海报`} src={course.coverUrl} tone={course.canEdit ? 'orange' : 'blue'} />
-        <span className={styles.status}>
-          <StatusPill tone={courseStatusTone(course)}>{courseStatusLabel(course)}</StatusPill>
-        </span>
+    <Link aria-labelledby={titleId} aria-describedby={footerId} className={styles.card} to={`/training/courses/${course.id}`}>
+      <div className={styles.cover} data-course-cover={course.id}>
+        <PosterImage alt="" seed={course.id} src={course.coverUrl} tags={course.tags} title={course.title} />
       </div>
-      <div className={styles.body}>
-        <div className={styles.tags}>
-          {(course.tags ?? []).slice(0, 3).map((tag, index) => (
-            <StatusPill key={`${tag}-${index}`} tone={tagTone(index)}>
-              {tag}
-            </StatusPill>
-          ))}
-        </div>
-        <h3>{title}</h3>
-        <p>{course.summary?.trim() || '课程简介尚未填写。'}</p>
-        <div className={styles.meta}>
-          <span>
-            <UserRound size={14} />
-            {courseTeacherNames(course)}
-          </span>
-          <span>
-            <BookOpen size={14} />
-            {course.chapterCount ?? course.totalChapterCount ?? 0} 章
-          </span>
-        </div>
-        <div className={styles.progress}>
-          <div>
-            <span>
-              <GraduationCap size={14} />
-              学习进度
-            </span>
-            <strong>{progress.percent}%</strong>
+      <div className={styles.copy}>
+        {tags.length > 0 && (
+          <div className={styles.tags}>
+            {tags.map((tag) => <span className={styles.tag} key={tag}>{tag}</span>)}
           </div>
-          <progress aria-label={`${title}学习进度`} max={100} value={progress.percent} />
+        )}
+        <h2 className={styles.title} id={titleId}>{course.title || `课程 ${course.id}`}</h2>
+        {course.summary && <p className={styles.summary}>{course.summary}</p>}
+        <div className={styles.footer} id={footerId}>
+          <span>{[teacher, `${total} 章`].filter(Boolean).join(' · ')}</span>
+          {enrolled && total > 0 && (
+            completed === total ? (
+              <span className={styles.complete}><Check size={15} aria-hidden /> 已完成</span>
+            ) : (
+              <span className={styles.progress}>
+                <progress className={styles.meter} aria-label="课程进度" max={total} value={completed} />
+                <span>{percent}%</span>
+              </span>
+            )
+          )}
         </div>
       </div>
     </Link>

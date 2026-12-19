@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { GameNotice } from '@Api'
-import { TextAreaField } from '../../../../shared/FormControls'
 import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
-import { MarkdownContent } from '../../../../shared/MarkdownContent'
+import { MarkdownEditor } from '../../../../shared/MarkdownEditor'
 import { errorMessage } from '../../../../shared/errors'
 import { gameOperationsAdminApi } from '../../api'
-import styles from '../GameOperations.module.css'
+import layout from '../../shared/EditorLayout.module.css'
 import { noticeContent } from '../gameOperationsPresentation'
 
 export function GameNoticeDialog({
@@ -59,19 +58,22 @@ export function GameNoticeDialog({
   return (
     <VNextDialog
       description="公告支持 Markdown。保存后会通知选手。"
-      eyebrow="GAME NOTICE"
       footer={<><ActionButton disabled={saving} onClick={onClose} type="button">取消</ActionButton><ActionButton disabled={saving} onClick={() => save()} tone="primary" type="button">{saving ? '正在保存' : notice ? '保存公告' : '发布公告'}</ActionButton></>}
       onClose={() => { if (!saving) onClose() }}
       open={open}
       title={notice ? '编辑比赛公告' : '发布比赛公告'}
       wide
     >
-      <div className={styles.formStack}>
+      <div className={layout.stack}>
         {feedback ? <InlineFeedback tone="danger">{feedback}</InlineFeedback> : null}
-        <div className={styles.markdownGrid}>
-          <TextAreaField label="公告内容 Markdown" onValueChange={setContent} required rows={16} value={content} />
-          <article className={styles.preview}><header>实时预览</header><MarkdownContent source={content || '暂无公告内容。'} /></article>
-        </div>
+        <MarkdownEditor
+          label="公告内容 Markdown"
+          onValueChange={setContent}
+          required
+          rows={16}
+          value={content}
+          emptyPreview="暂无公告内容。"
+        />
       </div>
     </VNextDialog>
   )

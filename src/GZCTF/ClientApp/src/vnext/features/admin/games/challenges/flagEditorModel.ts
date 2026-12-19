@@ -1,3 +1,4 @@
+import { isHttpUrl } from '../../../../shared/urls'
 import {
   AnswerType,
   FileType,
@@ -55,15 +56,6 @@ export function flagEditorDraft(flag: FlagInfoModel): FlagEditorDraft {
     attachmentHash: flag.attachmentHash ?? '',
     attachmentType: FileType.None,
     remoteUrl: '',
-  }
-}
-
-function isHttpUrl(value: string) {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:'
-  } catch {
-    return false
   }
 }
 

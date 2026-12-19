@@ -1,0 +1,103 @@
+.rail {
+  max-height: calc(100dvh - var(--yn-context-height) - var(--yn-space-8));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar { display: none; }
+
+.railTitle {
+  margin: 0 0 var(--yn-space-3);
+  padding-inline: var(--yn-space-3);
+  font: 400 21px/1.4 var(--yn-font-serif);
+}
+
+.entries {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 56px;
+  grid-template-columns: 2.3ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--yn-space-2);
+  padding: var(--yn-space-2) var(--yn-space-3);
+  border-radius: var(--yn-radius-md);
+  color: var(--yn-color-text-secondary);
+  font-size: var(--yn-font-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.entry[data-depth='1'] {
+  padding-inline-start: var(--yn-space-5);
+}
+.entry[data-depth='2'] {
+  padding-inline-start: var(--yn-space-7);
+}
+.entry[aria-current='page'] {
+  color: var(--yn-color-text);
+}
+
+.activePill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--yn-color-canvas-raised);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .entry:hover {
+    background: var(--yn-color-surface-muted);
+    color: var(--yn-color-text);
+  }
+}
+
+.ordinal {
+  position: relative;
+  text-align: center;
+  color: var(--yn-color-muted);
+  font: var(--yn-font-xs)/1.55 var(--yn-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.done {
+  align-self: center;
+  color: var(--yn-color-brand-strong);
+}
+
+.mobile {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .rail {
+    display: none;
+  }
+  .mobile {
+    position: relative;
+    padding-left: 26px;
+    --ribbon-left: 10px;
+    display: block;
+  }
+}
+
+.entry[aria-current] .ordinal {
+  --ribbon-top: calc(-1 * var(--yn-space-2));
+  padding-block-start: 15px;
+  align-self: start;
+  color: color-mix(in srgb, var(--yn-track-clay) 74%, var(--yn-color-text));
+  font-weight: 700;
+}

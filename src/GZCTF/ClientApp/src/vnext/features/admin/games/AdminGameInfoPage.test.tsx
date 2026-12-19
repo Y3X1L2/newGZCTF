@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
     inviteCode: null,
     teamMemberCountLimit: 0,
     containerCountLimit: 3,
-    start: new Date('2026-07-16T18:00:00+08:00').getTime(),
+    start: new Date('2026-07-16T18:00:37+08:00').getTime(),
     end: new Date('2026-07-16T20:00:00+08:00').getTime(),
     writeupRequired: false,
     writeupDeadline: new Date('2026-07-16T20:00:00+08:00').getTime(),
@@ -48,6 +48,7 @@ describe('AdminGameInfoPage', () => {
   it('keeps an empty date-time input renderable and blocks invalid submission', () => {
     render(<AdminGameInfoPage />)
 
+    expect(screen.getByRole('button', { name: '保存比赛' })).toBeDisabled()
     const start = screen.getByLabelText(/开始时间/)
     const form = start.closest('form')
     expect(form).not.toBeNull()

@@ -3,7 +3,7 @@ import { encryptApiData } from '@Utils/Crypto'
 import { AnswerResult } from '@Api'
 import { errorMessage } from '../../../shared/errors'
 import { ChallengeFeedback } from '../../challenge-runtime/types'
-import { gamePlayerApi } from '../gamePlayerApi'
+import { gamePlayerApi, useRefreshAcceptedSubmission } from '../gamePlayerApi'
 
 export interface SessionSubmission {
   key: string
@@ -14,8 +14,8 @@ export interface SessionSubmission {
   time: number
 }
 
-function submissionKey(challengeId: number, flagId: number | null, value: string) {
-  return `${challengeId}:${flagId ?? 0}:${value}`
+export function flagStepKey(challengeId: number, flagId: number | null) {
+  return `${challengeId}:${flagId ?? 0}`
 }
 
 function previewAnswer(value: string) {
@@ -45,9 +45,10 @@ async function resolveSubmission(gameId: number, challengeId: number, submitId: 
 }
 
 export function useFlagSubmission(gameId: number, publicKey?: string | null) {
+  const refreshAccepted = useRefreshAcceptedSubmission()
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set())
   const pendingKeysRef = useRef<Set<string>>(new Set())
-  const [feedback, setFeedback] = useState<Map<number, ChallengeFeedback>>(() => new Map())
+  const [feedback, setFeedback] = useState<Map<string, ChallengeFeedback>>(() => new Map())
   const [submissions, setSubmissions] = useState<SessionSubmission[]>([])
 
   const submit = useCallback(
@@ -63,19 +64,19 @@ export function useFlagSubmission(gameId: number, publicKey?: string | null) {
       value: string
     }) => {
       const captured = value.trim()
-      const key = submissionKey(challengeId, flagId, captured)
+      const key = flagStepKey(challengeId, flagId)
       if (!captured || pendingKeysRef.current.has(key)) return null
 
       pendingKeysRef.current.add(key)
       setPendingKeys(new Set(pendingKeysRef.current))
-      setFeedback((current) => new Map(current).set(challengeId, resultFeedback(AnswerResult.FlagSubmitted)))
+      setFeedback((current) => new Map(current).set(key, resultFeedback(AnswerResult.FlagSubmitted)))
 
       try {
         const encrypted = await encryptApiData((translationKey) => translationKey, captured, publicKey)
         const response = await gamePlayerApi.submitFlag(gameId, challengeId, encrypted, flagId)
         const result = await resolveSubmission(gameId, challengeId, response.id, response.status)
         const nextFeedback = resultFeedback(result)
-        setFeedback((current) => new Map(current).set(challengeId, nextFeedback))
+        setFeedback((current) => new Map(current).set(key, nextFeedback))
         setSubmissions((current) =>
           [
             {
@@ -91,7 +92,17 @@ export function useFlagSubmission(gameId: number, publicKey?: string | null) {
         )
 
         if (result === AnswerResult.Accepted) {
-          await gamePlayerApi.refreshAcceptedSubmission(gameId, challengeId)
+          try {
+            await refreshAccepted(gameId, challengeId)
+          } catch {
+            setFeedback((current) =>
+              new Map(current).set(key, {
+                tone: 'success',
+                result,
+                message: 'Flag 正确，最新积分暂未同步。请稍后刷新。',
+              })
+            )
+          }
         }
         return result
       } catch (requestError) {
@@ -100,7 +111,7 @@ export function useFlagSubmission(gameId: number, publicKey?: string | null) {
           message: errorMessage(requestError, 'Flag 提交失败，请检查网络后重试。'),
           result: 'Error',
         }
-        setFeedback((current) => new Map(current).set(challengeId, nextFeedback))
+        setFeedback((current) => new Map(current).set(key, nextFeedback))
         setSubmissions((current) =>
           [
             {
@@ -120,16 +131,16 @@ export function useFlagSubmission(gameId: number, publicKey?: string | null) {
         setPendingKeys(new Set(pendingKeysRef.current))
       }
     },
-    [gameId, publicKey]
+    [gameId, publicKey, refreshAccepted]
   )
 
   return useMemo(
     () => ({
       submit,
       submissions,
-      feedbackFor: (challengeId: number) => feedback.get(challengeId) ?? null,
-      isPending: (challengeId: number, flagId: number | null, value: string) =>
-        pendingKeys.has(submissionKey(challengeId, flagId, value.trim())),
+      feedbackFor: (challengeId: number, flagId: number | null) =>
+        feedback.get(flagStepKey(challengeId, flagId)) ?? null,
+      isPending: (challengeId: number, flagId: number | null) => pendingKeys.has(flagStepKey(challengeId, flagId)),
     }),
     [feedback, pendingKeys, submissions, submit]
   )

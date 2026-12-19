@@ -1,17 +1,14 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChallengeCategory, ChallengeType, EnvironmentType } from '@Api'
-import { SelectField, TextField } from '../../../../shared/FormControls'
+import { NumericField, PopoverField, TextField } from '../../../../shared/FormControls'
 import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
 import { errorMessage } from '../../../../shared/errors'
-import { gameAdminApi, type ImageTemplateSummary } from '../../api'
-import {
-  challengeEnvironmentLabel,
-  challengeTypeLabel,
-  isContainerChallenge,
-  templateAvailableForEnvironment,
-} from '../gamePresentation'
-import styles from '../GameDialogs.module.css'
+import { gameAdminApi } from '../../api'
+import { ChallengeTemplateFields, useChallengeTemplates } from '../../questions/ChallengeTemplateFields'
+import { validChallengePort } from '../../questions/challengeModel'
+import { challengeTypeOptions, challengeCategoryOptions, isContainerChallenge } from '../../questions/challengeOptions'
+import layout from '../../shared/EditorLayout.module.css'
 
 interface ChallengeCreateDraft {
   title: string
@@ -19,7 +16,7 @@ interface ChallengeCreateDraft {
   type: ChallengeType
   environment: EnvironmentType
   templateId: number | null
-  exposePort: number
+  exposePort: string
 }
 
 const emptyDraft = (): ChallengeCreateDraft => ({
@@ -28,18 +25,16 @@ const emptyDraft = (): ChallengeCreateDraft => ({
   type: ChallengeType.StaticAttachment,
   environment: EnvironmentType.None,
   templateId: null,
-  exposePort: 80,
+  exposePort: '80',
 })
 
 export function ChallengeCreateDialog({
   gameId,
-  templates,
   open,
   onClose,
   onCreated,
 }: {
   gameId: number
-  templates: ImageTemplateSummary[]
   open: boolean
   onClose: () => void
   onCreated: (challengeId: number) => void
@@ -54,12 +49,9 @@ export function ChallengeCreateDialog({
     setFailure(null)
   }, [open])
 
-  const availableTemplates = useMemo(
-    () => templates.filter((template) => templateAvailableForEnvironment(template, draft.environment)),
-    [draft.environment, templates]
-  )
-  const selectedTemplate = templates.find((template) => template.id === draft.templateId)
   const container = isContainerChallenge(draft.type)
+  const templates = useChallengeTemplates(draft.environment, open && container)
+  const selectedTemplate = templates.available.find(template => template.id === draft.templateId)
 
   const setType = (type: ChallengeType) => {
     const nextContainer = isContainerChallenge(type)
@@ -76,6 +68,10 @@ export function ChallengeCreateDialog({
       setFailure('请输入题目名称。')
       return false
     }
+    if (draft.environment === EnvironmentType.Docker && !validChallengePort(draft.exposePort)) {
+      setFailure('暴露端口必须在 1 到 65535 之间。')
+      return false
+    }
     if (container && !selectedTemplate) {
       setFailure('请选择一个已就绪的运行环境模板。')
       return false
@@ -90,7 +86,7 @@ export function ChallengeCreateDialog({
         environment: container ? draft.environment : EnvironmentType.None,
         imageTemplateId: container ? selectedTemplate?.id : null,
         containerImage: draft.environment === EnvironmentType.Docker ? selectedTemplate?.registryUrl : null,
-        exposePort: draft.environment === EnvironmentType.Docker ? Math.max(1, draft.exposePort) : null,
+        exposePort: draft.environment === EnvironmentType.Docker ? Number(draft.exposePort) : null,
         isEnabled: false,
       })
       if (!challenge.id) throw new Error('题目已创建，但服务器没有返回题目编号。')
@@ -106,8 +102,8 @@ export function ChallengeCreateDialog({
 
   return (
     <VNextDialog
+      closeDisabled={saving}
       description="题型创建后不可更改。"
-      eyebrow="CHALLENGE CREATION"
       footer={
         <>
           <ActionButton disabled={saving} onClick={onClose} type="button">取消</ActionButton>
@@ -119,31 +115,36 @@ export function ChallengeCreateDialog({
       title="新建 CTF 题目"
       wide
     >
-      <div className={styles.stack}>
+      <div className={layout.stack}>
         {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
-        <div className={styles.fieldGrid}>
+        <div className={layout.pair}>
           <TextField autoFocus label="题目名称" maxLength={128} onValueChange={(value) => setDraft((current) => ({ ...current, title: value }))} required value={draft.title} />
-          <SelectField label="题目分类" onValueChange={(value) => setDraft((current) => ({ ...current, category: value as ChallengeCategory }))} value={draft.category}>
-            {Object.values(ChallengeCategory).map((category) => <option key={category} value={category}>{category}</option>)}
-          </SelectField>
-          <SelectField label="题目类型" onValueChange={(value) => setType(value as ChallengeType)} value={draft.type}>
-            {Object.values(ChallengeType).map((type) => <option key={type} value={type}>{challengeTypeLabel(type)}</option>)}
-          </SelectField>
-          {container ? (
-            <SelectField label="运行环境" onValueChange={(value) => setDraft((current) => ({ ...current, environment: value as EnvironmentType, templateId: null }))} value={draft.environment}>
-              <option value={EnvironmentType.Docker}>{challengeEnvironmentLabel(EnvironmentType.Docker)}</option>
-              <option value={EnvironmentType.WindowsVM}>{challengeEnvironmentLabel(EnvironmentType.WindowsVM)}</option>
-            </SelectField>
-          ) : null}
-          {container ? (
-            <SelectField hint="只显示已就绪且与运行环境匹配的模板。" label="环境模板" onValueChange={(value) => setDraft((current) => ({ ...current, templateId: value ? Number(value) : null }))} required value={draft.templateId ?? ''}>
-              <option value="">请选择模板</option>
-              {availableTemplates.map((template) => <option key={template.id} value={template.id}>#{template.id} {template.name}</option>)}
-            </SelectField>
-          ) : null}
-          {draft.environment === EnvironmentType.Docker ? (
-            <TextField label="暴露端口" max={65535} min={1} onValueChange={(value) => setDraft((current) => ({ ...current, exposePort: Number(value) }))} type="number" value={draft.exposePort} />
-          ) : null}
+          <PopoverField
+            label="题目分类" options={challengeCategoryOptions} value={draft.category}
+            onChange={value => setDraft(current => ({ ...current, category: value as ChallengeCategory }))}
+          />
+          <PopoverField
+            label="题目类型" options={challengeTypeOptions} value={draft.type}
+            onChange={value => setType(value as ChallengeType)}
+          />
+          {container && (
+            <ChallengeTemplateFields
+              environment={draft.environment}
+              templateId={draft.templateId}
+              templates={templates}
+              required
+              onEnvironmentChange={environment => setDraft(current => ({ ...current, environment, templateId: null }))}
+              onTemplateChange={template => setDraft(current => ({ ...current, templateId: template?.id ?? null }))}
+            />
+          )}
+          {draft.environment === EnvironmentType.Docker && (
+            <NumericField
+              label="暴露端口"
+              onValueChange={exposePort => setDraft(current => ({ ...current, exposePort }))}
+              placeholder="1–65535"
+              value={draft.exposePort}
+            />
+          )}
         </div>
       </div>
     </VNextDialog>

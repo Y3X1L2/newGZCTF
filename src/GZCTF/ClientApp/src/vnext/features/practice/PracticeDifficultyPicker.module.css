@@ -1,0 +1,121 @@
+.scale {
+  --cursor-index: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  isolation: isolate;
+  --ruler-top: 12px;
+  --ruler-paper: var(--yn-color-surface-muted);
+  padding-block: calc(var(--ruler-top) + 35px) 6px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-lg);
+  background: var(--ruler-paper);
+}
+
+.scale[data-level='1'] { --cursor-index: 1; }
+.scale[data-level='2'] { --cursor-index: 2; }
+.scale[data-level='3'] { --cursor-index: 3; }
+.scale[data-level='4'] { --cursor-index: 4; }
+
+/* 两端与五个档名的中心对齐。每档细分八格，中点用半长线。 */
+.track {
+  position: absolute;
+  inset: calc(var(--ruler-top) + 10px) 10% auto;
+  display: flex;
+  height: 22px;
+  align-items: end;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--yn-color-dim);
+}
+
+.tick { width: 1px; height: 5px; background: var(--yn-color-border-strong); }
+.tick:nth-child(2n + 1) { height: 8px; background: var(--yn-color-dim); }
+.tick:nth-child(4n + 1) { height: 12px; }
+.tick:nth-child(8n + 1) { height: 17px; background: var(--yn-color-text-secondary); }
+.tick[data-distance='2'] { height: 12px; background: var(--yn-track-clay); }
+.tick[data-distance='1'] { height: 17px; background: var(--yn-color-seal); }
+.tick[data-distance='0'] { height: 22px; background: var(--yn-color-seal); }
+@media (prefers-reduced-motion: no-preference) {
+  .tick { transition: height 85ms ease-out, background-color 85ms ease-out; }
+}
+
+.positions {
+  position: absolute;
+  inset: var(--ruler-top) 0 auto;
+  display: flex;
+  color: var(--yn-color-seal);
+  pointer-events: none;
+}
+
+.position, .cursor {
+  display: flex;
+  width: 20%;
+  justify-content: center;
+}
+
+.cursor {
+  position: absolute;
+  transform: translateX(calc(100% * var(--cursor-index)));
+  transition: transform 260ms var(--yn-ease-emphasized);
+}
+
+.pointer {
+  position: relative;
+  width: 2px;
+  height: 32px;
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--ruler-paper);
+}
+
+.pointer::before {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+  content: '';
+}
+
+.pointer::after {
+  position: absolute;
+  inset: 4px -2px auto;
+  height: 1px;
+  background: var(--ruler-paper);
+  content: '';
+}
+
+/* 点击区延伸到两端档名的边缘，拖出尺面时保持首尾档。 */
+.slider {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(var(--ruler-top) + 35px);
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.scale:has(.slider:focus-visible) { outline: 2px solid var(--yn-color-focus); outline-offset: 2px; }
+.scale[data-dragging] .cursor { transition: none; }
+.scale[data-dragging] .label[aria-pressed='true'] { color: var(--yn-color-seal); }
+.cursor[hidden] { display: none; }
+
+.label {
+  padding: 5px 0;
+  border: 0;
+  border-radius: var(--yn-radius-sm);
+  background: transparent;
+  color: var(--yn-color-muted);
+  font: 450 var(--yn-font-sm) / 1.5 var(--yn-font-sans);
+  cursor: pointer;
+}
+.label:hover { background: var(--yn-color-surface-stone); }
+.label[aria-pressed='true'] { color: var(--yn-color-text); font-weight: 650; }
+@media (prefers-reduced-motion: reduce) {
+  .cursor { transition: none; }
+}

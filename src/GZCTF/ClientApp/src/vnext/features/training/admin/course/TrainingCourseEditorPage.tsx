@@ -1,17 +1,24 @@
+import { ToolbarGroup } from '../../../../shared'
 import { Archive, Save, Send, Trash2, Undo2 } from 'lucide-react'
-import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { FormEvent, useMemo, useState } from 'react'
+import { useLocation, useOutletContext, useNavigate, useParams } from 'react-router'
 import { TrainingCourseEditModel, TrainingCourseEnrollmentPolicy, TrainingCourseStatus } from '@Api'
-import { FileField, SelectField, TextAreaField, TextField } from '../../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
-import { MarkdownContent } from '../../../../shared/MarkdownContent'
-import { DataState, GeometricPoster, StatusPill } from '../../../../shared/Primitives'
+import { FileField, PopoverField, TextAreaField, TextField } from '../../../../shared/FormControls'
+import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../../shared/Interaction'
+import { EditorActionBar, EditorSection } from '../../../../shared/Layout'
+import { MarkdownEditor } from '../../../../shared/MarkdownEditor'
+import { DataState, PosterImage } from '../../../../shared/Primitives'
 import { errorMessage } from '../../../../shared/errors'
 import { useVNextPageTitle } from '../../../../shared/useVNextPageTitle'
+import { useAdminListBack } from '../../../admin/shared/useAdminListNavigation'
+import { useUnsavedChangesWarning } from '../../../admin/shared/useUnsavedChangesWarning'
 import { useCurrentAccount } from '../../../account/useCurrentAccount'
-import { courseStatusLabel, courseStatusTone } from '../../training'
-import { EditorActionBar, EditorSection, TrainingEditorShell } from '../TrainingEditorShell'
-import { trainingAdminApi, uploadTrainingAsset, useTrainingAdminCourse } from '../trainingAdminApi'
+import { AdminDangerRow } from '../../../admin/shared/AdminWorkbench'
+import { AdminSections, useAdminSection } from '../../../admin/shared/AdminSections'
+import layout from '../../../admin/shared/EditorLayout.module.css'
+import { trainingAdminApi, uploadTrainingAsset } from '../../api/trainingAdminApi'
+import { courseRoot, type CourseContext } from '../../course/courseRoutes'
+import { TrainingEditorShell } from '../TrainingEditorShell'
 import styles from './TrainingCourseEditorPage.module.css'
 
 const emptyDraft = (): TrainingCourseEditModel => ({
@@ -24,16 +31,35 @@ const emptyDraft = (): TrainingCourseEditModel => ({
   enrollmentPolicy: TrainingCourseEnrollmentPolicy.TeacherApproval,
 })
 
+const sections = [
+  { id: 'basic', label: '基本信息' },
+  { id: 'publish', label: '发布与归档' },
+] as const
+
 export function TrainingCourseEditorPage() {
   const { courseId } = useParams()
+  const { state } = useLocation()
   const navigate = useNavigate()
+  const { section, select } = useAdminSection(sections, 'basic')
   const account = useCurrentAccount()
   const id = Number(courseId)
   const editing = Number.isInteger(id) && id > 0
-  const courseRequest = useTrainingAdminCourse(id, editing)
-  const course = courseRequest.data
-  const [draft, setDraft] = useState<TrainingCourseEditModel>(emptyDraft)
-  const [tagsText, setTagsText] = useState('')
+  const context = useOutletContext<CourseContext | null>()
+  const course = context?.course
+  const [draft, setDraft] = useState<TrainingCourseEditModel>(() =>
+    course
+      ? {
+          title: course.title ?? '',
+          slug: course.slug ?? '',
+          summary: course.summary ?? '',
+          description: course.description ?? '',
+          coverFileHash: course.coverFileHash ?? null,
+          tags: course.tags ?? [],
+          enrollmentPolicy: course.enrollmentPolicy ?? TrainingCourseEnrollmentPolicy.TeacherApproval,
+        }
+      : emptyDraft()
+  )
+  const [tagsText, setTagsText] = useState(() => draft.tags?.join('、') ?? '')
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [changingStatus, setChangingStatus] = useState(false)
@@ -43,20 +69,6 @@ export function TrainingCourseEditorPage() {
 
   useVNextPageTitle(editing ? `编辑 ${course?.title || '课程'}` : '创建课程')
 
-  useEffect(() => {
-    if (!course) return
-    setDraft({
-      title: course.title ?? '',
-      slug: course.slug ?? '',
-      summary: course.summary ?? '',
-      description: course.description ?? '',
-      coverFileHash: course.coverFileHash ?? null,
-      tags: course.tags ?? [],
-      enrollmentPolicy: course.enrollmentPolicy ?? TrainingCourseEnrollmentPolicy.TeacherApproval,
-    })
-    setTagsText((course.tags ?? []).join('、'))
-  }, [course])
-
   const parsedTags = useMemo(
     () =>
       tagsText
@@ -65,6 +77,11 @@ export function TrainingCourseEditorPage() {
         .filter((tag, index, list) => Boolean(tag) && list.indexOf(tag) === index),
     [tagsText]
   )
+
+  const { back } = useAdminListBack('/admin/courses')
+  const [baseline, setBaseline] = useState(draft)
+  const dirty = Boolean(coverFile) || JSON.stringify({ ...draft, tags: parsedTags }) !== JSON.stringify(baseline)
+  const release = useUnsavedChangesWarning(dirty)
 
   const updateDraftField = <Key extends keyof TrainingCourseEditModel>(
     field: Key,
@@ -98,14 +115,16 @@ export function TrainingCourseEditorPage() {
 
       if (editing) {
         await trainingAdminApi.updateCourse(id, payload)
-        await courseRequest.mutate()
+        await context?.refresh()
         setDraft(payload)
+        setBaseline(payload)
         setCoverFile(null)
         setFeedback({ tone: 'success', message: '课程信息已保存。' })
       } else {
         const created = await trainingAdminApi.createCourse(payload)
         if (!created?.id) throw new Error('课程已创建，但服务器没有返回课程编号。')
-        navigate(`/training/courses/${created.id}/edit`, { replace: true })
+        release()
+        navigate(courseRoot(created.id) + '/chapters', { replace: true, state })
       }
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程保存失败。') })
@@ -122,7 +141,7 @@ export function TrainingCourseEditorPage() {
       if (status === TrainingCourseStatus.Published) await trainingAdminApi.publishCourse(course.id)
       else if (status === TrainingCourseStatus.Archived) await trainingAdminApi.archiveCourse(course.id)
       else await trainingAdminApi.moveCourseToDraft(course.id)
-      await courseRequest.mutate()
+      await context?.refresh()
       setFeedback({ tone: 'success', message: '课程状态已更新。' })
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程状态更新失败。') })
@@ -132,36 +151,43 @@ export function TrainingCourseEditorPage() {
   }
 
   const deleteCourse = async () => {
-    if (!course?.id || !course.canDelete || changingStatus) return
+    if (!context || !course?.id || !course.canDelete || changingStatus) return
     setChangingStatus(true)
     setFeedback(null)
     try {
       await trainingAdminApi.deleteCourse(course.id)
-      navigate('/training', { replace: true })
+      release()
+      context.returnToList()
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程删除失败。') })
-      setDeleteOpen(false)
       setChangingStatus(false)
     }
   }
 
+  const backNav = editing ? undefined : { ...back, disabled: saving, label: '返回课程列表' }
   if (!editing && !account.isTeacher && !account.error) {
-    return <DataState description="只有教师、管理员和超级管理员可以创建课程。" title="没有课程创建权限" />
-  }
-  if (editing && !course && !courseRequest.error) {
-    return <DataState loading title="课程加载中" />
+    return (
+      <TrainingEditorShell back={backNav}>
+        <DataState description="只有教师、管理员和超级管理员可以创建课程。" title="没有课程创建权限" />
+      </TrainingEditorShell>
+    )
   }
   if (editing && (!course || !course.canEdit)) {
     return <DataState description="课程不存在，或当前账户没有编辑该课程的权限。" title="无法编辑课程" />
   }
 
-  const backTo = editing ? `/training/courses/${id}` : '/training'
-
   return (
     <TrainingEditorShell
       actions={
-        editing && course ? (
-          <>
+        editing && <AdminSections label="课程设置分区" section={section} sections={sections} onChange={select} />
+      }
+      back={backNav}
+      title={editing ? '课程设置' : '创建课程'}
+    >
+      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
+      {course && section === 'publish' ? (
+        <>
+          <ToolbarGroup>
             {course.status !== TrainingCourseStatus.Draft ? (
               <ActionButton
                 disabled={changingStatus}
@@ -183,113 +209,9 @@ export function TrainingCourseEditorPage() {
                 发布课程
               </ActionButton>
             ) : null}
-          </>
-        ) : null
-      }
-      backLabel={editing ? '返回课程详情' : '返回培训'}
-      backTo={backTo}
-      description="保存课程后，可在课程详情中添加教学内容。"
-      eyebrow="COURSE WORKSPACE"
-      meta={course ? <StatusPill tone={courseStatusTone(course)}>{courseStatusLabel(course)}</StatusPill> : null}
-      title={editing ? '编辑课程' : '创建课程'}
-    >
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      <form className={styles.form} onSubmit={(event) => void save(event)}>
-        <EditorSection title="课程身份">
-          <div className={styles.fieldGrid}>
-            <TextField
-              error={validationError}
-              label="课程名称"
-              maxLength={128}
-              onValueChange={(value) => updateDraftField('title', value)}
-              placeholder="例如：Web 安全基础"
-              required
-              value={draft.title}
-            />
-            <TextField
-              hint="可留空。"
-              label="课程标识"
-              maxLength={128}
-              onValueChange={(value) => updateDraftField('slug', value)}
-              placeholder="web-security-basics"
-              value={draft.slug}
-            />
-            <TextField
-              hint="使用逗号或顿号分隔。"
-              label="课程标签"
-              onValueChange={setTagsText}
-              placeholder="CTF、Web、入门"
-              value={tagsText}
-            />
-            <SelectField
-              hint="教师审核适合正式培训；自动通过适合公开自学课程。"
-              label="报名策略"
-              onValueChange={(value) => updateDraftField('enrollmentPolicy', value as TrainingCourseEnrollmentPolicy)}
-              value={draft.enrollmentPolicy}
-            >
-              <option value={TrainingCourseEnrollmentPolicy.TeacherApproval}>教师审核</option>
-              <option value={TrainingCourseEnrollmentPolicy.AutoApprove}>自动通过</option>
-            </SelectField>
-          </div>
-        </EditorSection>
-
-        <EditorSection description="摘要用于卡片，详细介绍支持 Markdown。" title="课程说明">
-          <div className={styles.stack}>
-            <TextAreaField
-              label="课程摘要"
-              maxLength={512}
-              onValueChange={(value) => updateDraftField('summary', value)}
-              placeholder="用两到三句话说明课程目标和适合人群。"
-              rows={4}
-              value={draft.summary}
-            />
-            <div className={styles.markdownGrid}>
-              <TextAreaField
-                label="课程介绍 Markdown"
-                onValueChange={(value) => updateDraftField('description', value)}
-                placeholder="## 课程目标"
-                rows={18}
-                value={draft.description}
-              />
-              <article className={styles.preview}>
-                <header>实时预览</header>
-                <MarkdownContent source={draft.description || '暂无课程介绍。'} />
-              </article>
-            </div>
-          </div>
-        </EditorSection>
-
-        <EditorSection description="课程海报统一使用 16:9，建议上传 WebP、PNG 或 JPEG。" title="课程海报">
-          <div className={styles.coverGrid}>
-            <div className={styles.coverPreview}>
-              <GeometricPoster alt="课程海报预览" src={course?.coverUrl} tone="blue" />
-            </div>
-            <div className={styles.stack}>
-              <FileField
-                accept="image/png,image/jpeg,image/webp"
-                hint={
-                  coverFile
-                    ? `待上传：${coverFile.name}`
-                    : course?.coverFileHash
-                      ? '已使用当前课程海报。'
-                      : '未上传时使用平台几何占位图。'
-                }
-                label="选择海报文件"
-                onChange={setCoverFile}
-              />
-              {coverFile ? <InlineFeedback>新海报会在保存课程时上传并生效。</InlineFeedback> : null}
-            </div>
-          </div>
-        </EditorSection>
-
-        {editing && course ? (
+          </ToolbarGroup>
           <EditorSection description="归档后将停止接受新报名。" title="生命周期">
-            <div className={styles.dangerRow}>
-              <div>
-                <strong>归档或删除课程</strong>
-                <p>归档保留全部教学数据；删除不可撤销，并可能受到已有学习记录限制。</p>
-              </div>
-              <div>
+            <AdminDangerRow title="归档或删除课程" description="归档保留全部教学数据，删除不可撤销，并可能受到已有学习记录限制。">
                 {course.status !== TrainingCourseStatus.Archived ? (
                   <ActionButton
                     disabled={changingStatus}
@@ -310,45 +232,114 @@ export function TrainingCourseEditorPage() {
                     删除课程
                   </ActionButton>
                 ) : null}
+            </AdminDangerRow>
+          </EditorSection>
+        </>
+      ) : (
+        <form className={layout.stack} onSubmit={(event) => void save(event)}>
+          <EditorSection title="课程身份">
+            <div className={layout.pair}>
+              <TextField
+                error={validationError}
+                label="课程名称"
+                maxLength={128}
+                onValueChange={(value) => updateDraftField('title', value)}
+                placeholder="例如：Web 安全基础"
+                required
+                value={draft.title}
+              />
+              <TextField
+                hint="可留空。"
+                label="课程标识"
+                maxLength={128}
+                onValueChange={(value) => updateDraftField('slug', value)}
+                placeholder="web-security-basics"
+                value={draft.slug}
+              />
+              <TextField
+                hint="使用逗号或顿号分隔。"
+                label="课程标签"
+                onValueChange={setTagsText}
+                placeholder="CTF、Web、入门"
+                value={tagsText}
+              />
+              <PopoverField
+                hint="教师审核适合正式培训；自动通过适合公开自学课程。"
+                label="报名策略"
+                onChange={(value) => updateDraftField('enrollmentPolicy', value as TrainingCourseEnrollmentPolicy)}
+                value={String(draft.enrollmentPolicy ?? '')}
+                options={[
+                  { value: TrainingCourseEnrollmentPolicy.TeacherApproval, label: '教师审核' },
+                  { value: TrainingCourseEnrollmentPolicy.AutoApprove, label: '自动通过' },
+                ]}
+              />
+            </div>
+          </EditorSection>
+
+          <EditorSection description="摘要用于卡片，详细介绍支持 Markdown。" title="课程说明">
+            <div className={layout.stack}>
+              <TextAreaField
+                label="课程摘要"
+                maxLength={512}
+                onValueChange={(value) => updateDraftField('summary', value)}
+                placeholder="用两到三句话说明课程目标和适合人群。"
+                rows={4}
+                value={draft.summary}
+              />
+              <MarkdownEditor
+                label="课程介绍 Markdown"
+                onValueChange={(value) => updateDraftField('description', value)}
+                placeholder="## 课程目标"
+                rows={18}
+                value={draft.description}
+                emptyPreview="暂无课程介绍。"
+              />
+            </div>
+          </EditorSection>
+
+          <EditorSection description="课程海报统一使用 16:9，建议上传 WebP、PNG 或 JPEG。" title="课程海报">
+            <div className={styles.coverGrid}>
+              <div className={styles.coverPreview}>
+                <PosterImage
+                  alt="课程海报预览"
+                  seed={course?.id}
+                  src={course?.coverUrl}
+                  tags={course?.tags}
+                  title={course?.title}
+                />
+              </div>
+              <div className={layout.stack}>
+                <FileField
+                  accept="image/png,image/jpeg,image/webp"
+                  file={coverFile}
+                  hint={coverFile ? undefined : course?.coverFileHash ? '已使用当前课程海报。' : '未上传时使用平台几何占位图。'}
+                  label="选择海报文件"
+                  onChange={setCoverFile}
+                />
+                {coverFile ? <InlineFeedback>新海报会在保存课程时上传并生效。</InlineFeedback> : null}
               </div>
             </div>
           </EditorSection>
-        ) : null}
 
-        <EditorActionBar
-          status={feedback?.message || (editing ? '保存后保留在当前编辑页面。' : '新课程将以草稿状态创建。')}
-        >
-          <ActionButton loading={saving} disabled={saving} icon={<Save size={17} />} tone="primary" type="submit">
-            {saving ? '正在保存' : editing ? '保存课程' : '创建课程'}
-          </ActionButton>
-        </EditorActionBar>
-      </form>
+          <EditorActionBar
+            status={feedback?.message || (editing ? '保存后保留在当前编辑页面。' : '新课程将以草稿状态创建。')}
+          >
+            <ActionButton loading={saving} disabled={saving} icon={<Save size={17} />} tone="primary" type="submit">
+              {saving ? '正在保存' : editing ? '保存课程' : '创建课程'}
+            </ActionButton>
+          </EditorActionBar>
+        </form>
+      )}
 
-      <VNextDialog
+      <VNextConfirmDialog
         description="课程及其章节、资源、题目和学习配置将被删除。已有学习记录时可能无法删除。"
-        eyebrow="DANGER ZONE"
-        footer={
-          <>
-            <ActionButton onClick={() => setDeleteOpen(false)} type="button">
-              取消
-            </ActionButton>
-            <ActionButton
-              disabled={changingStatus}
-              icon={<Trash2 size={16} />}
-              onClick={() => deleteCourse()}
-              tone="danger"
-              type="button"
-            >
-              {changingStatus ? '正在删除' : '确认删除'}
-            </ActionButton>
-          </>
-        }
         onClose={() => setDeleteOpen(false)}
         open={deleteOpen}
         title={`删除课程“${course?.title ?? ''}”`}
-      >
-        <InlineFeedback tone="danger">该操作不可撤销。归档通常是更适合保留历史教学数据的选择。</InlineFeedback>
-      </VNextDialog>
+        confirmLabel="确认删除"
+        message="该操作不可撤销。归档通常是更适合保留历史教学数据的选择。"
+        onConfirm={deleteCourse}
+      />
     </TrainingEditorShell>
   )
 }

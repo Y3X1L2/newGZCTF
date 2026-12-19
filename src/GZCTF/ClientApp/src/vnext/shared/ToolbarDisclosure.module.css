@@ -1,0 +1,88 @@
+.group,
+.root,
+.trigger {
+  position: relative;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-pill);
+}
+
+.indicator {
+  position: absolute;
+  inset: 10px 11px auto auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yn-color-signal);
+  box-shadow: 0 0 0 2px var(--yn-color-surface-muted);
+}
+
+.panel {
+  composes: scroll from "./ControlSurface.module.css";
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + var(--yn-space-2));
+  inset-inline-end: 0;
+  display: grid;
+  width: min(232px, calc(100vw - 2 * var(--yn-page-gutter)));
+  max-height: calc(100dvh - var(--yn-context-height) - var(--yn-space-3));
+  overflow: auto;
+  padding: var(--yn-space-2);
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: 16px;
+  background: var(--yn-color-surface);
+  box-shadow: var(--yn-shadow-overlay);
+  transform-origin: calc(100% - 22px) calc(-1 * var(--yn-space-2));
+  transition: opacity var(--yn-motion-fast) ease, transform var(--yn-motion-fast) ease, display var(--yn-motion-fast) allow-discrete;
+}
+
+.panel[data-wide] {
+  width: min(316px, calc(100vw - 2 * var(--yn-page-gutter) - 54px));
+}
+
+.panel[hidden] {
+  display: none;
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+@starting-style {
+  .panel:not([hidden]) {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.heading {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-bottom: var(--yn-space-1);
+  padding: var(--yn-space-2) var(--yn-space-3) var(--yn-space-3);
+  border-bottom: 1px solid var(--yn-color-border);
+  overflow-wrap: anywhere;
+}
+
+.heading[data-inline] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--yn-space-2);
+}
+
+.detail {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: none;
+  }
+}

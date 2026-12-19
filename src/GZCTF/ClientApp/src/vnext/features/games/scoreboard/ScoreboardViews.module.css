@@ -1,0 +1,57 @@
+.card { display: grid; gap: var(--yn-space-4); }
+.chartHead, .keyHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.title { margin: 0; font: 400 clamp(21px, 2vw, 28px) / 1.2 var(--yn-font-serif); }
+.keyHead, .noData { color: var(--yn-color-muted); font-size: var(--yn-font-xs); }
+.plotLayout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(164px, 22%); gap: clamp(20px, 3vw, 46px); }
+.plot { min-width: 0; align-self: center; border-radius: var(--yn-radius-sm); cursor: crosshair; touch-action: pan-y; }
+.plot:focus-visible { outline: 2px solid var(--yn-color-focus); outline-offset: 2px; box-shadow: none; }
+.chart { display: block; width: 100%; overflow: visible; }
+.axis { fill: var(--yn-color-muted); font: 10px var(--yn-font-mono); }
+.guide { stroke: var(--yn-color-border); stroke-width: 0.7px; }
+.tracker { stroke: var(--yn-color-muted); stroke-width: 1px; stroke-dasharray: 2 4; pointer-events: none; }
+.series, .legendItem { color: var(--yn-color-text-secondary); }
+.series[data-tone='1'], .legendItem[data-tone='1'] { color: var(--yn-color-info); }
+.series[data-tone='2'], .legendItem[data-tone='2'] { color: var(--yn-color-brand); }
+.series[data-tone='3'], .legendItem[data-tone='3'] { color: var(--yn-color-warning); }
+.series[data-tone='4'], .legendItem[data-tone='4'] { color: color-mix(in srgb, var(--yn-color-info) 54%, var(--yn-color-danger)); }
+.series[data-tone='5'], .legendItem[data-tone='5'] { color: color-mix(in srgb, var(--yn-color-brand-strong) 48%, var(--yn-color-info)); }
+.series[data-tone='6'], .legendItem[data-tone='6'] { color: var(--yn-color-muted); }
+.series[data-tone='7'], .legendItem[data-tone='7'] { color: var(--yn-spot-lavender-accent); }
+.series[data-tone='8'], .legendItem[data-tone='8'] { color: var(--yn-spot-sage-accent); }
+.series[data-tone='9'], .legendItem[data-tone='9'] { color: color-mix(in srgb, var(--yn-color-warning) 50%, var(--yn-color-danger)); }
+.series[data-tone='mine'], .legendItem[data-tone='mine'] { color: var(--yn-color-signal); }
+.curve { fill: none; stroke: currentColor; stroke-width: 1.65px; stroke-linejoin: round; }
+.series[data-tone='mine'] .curve { stroke-width: 2.75px; }
+.point { fill: currentColor; stroke: var(--yn-color-surface); stroke-width: 1.2px; }
+.key { min-width: 0; padding-inline-start: var(--yn-space-4); border-inline-start: 1px solid var(--yn-color-border); }
+.keyHead { font: var(--yn-font-xs) / 1.4 var(--yn-font-mono); flex-wrap: wrap; gap: 4px; padding-block: 3px 9px; }
+.legend { display: grid; margin: 0; padding: 0; list-style: none; }
+.legendItem { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding-block: 6px; border-top: 1px solid var(--yn-color-border); }
+.swatch { width: 14px; border-top: 2px solid currentColor; }
+.legendName { font-size: var(--yn-font-sm); color: var(--yn-color-text-secondary); overflow-wrap: anywhere; }
+.legendScore { font: 500 var(--yn-font-sm) / 1.5 var(--yn-font-mono); color: var(--yn-color-text); }
+.legendItem[data-tone='mine'] .legendName { font-weight: 600; }
+.noData { margin: 0; padding-block: 12px; }
+
+@media (max-width: 720px) {
+  .plotLayout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .key { border: 0; padding: 0; }
+  .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .legendItem { grid-template-columns: 11px minmax(0, 1fr) auto; gap: 5px; }
+  .swatch { width: 10px; }
+  .chartHead { align-items: start; flex-wrap: wrap; gap: 4px 12px; }
+}
+
+.live {
+  align-self: center;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  color: var(--yn-color-brand);
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live { animation: live-pulse 2.8s ease-in-out infinite; }
+  @keyframes live-pulse { 50% { box-shadow: 0 0 0 3px var(--yn-color-brand-soft); } }
+}

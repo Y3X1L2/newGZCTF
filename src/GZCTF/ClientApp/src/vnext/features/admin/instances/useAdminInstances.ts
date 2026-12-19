@@ -9,6 +9,7 @@ export interface AdminInstanceQuery {
 
 export function adminInstancesKey(nodes: NodeSummary[] | undefined, query: AdminInstanceQuery, nodesFailed: boolean) {
   if (query.status === 'history' && !query.nodeId) return null
+  if (nodesFailed && query.nodeId) return null
   if (!nodes && !nodesFailed) return null
   return [
     'vnext:admin:global-instances',
@@ -18,34 +19,29 @@ export function adminInstancesKey(nodes: NodeSummary[] | undefined, query: Admin
   ] as const
 }
 
-export function useAdminInstances(
-  nodes: NodeSummary[] | undefined,
-  nodesError: unknown,
-  query: AdminInstanceQuery
-) {
+export function useAdminInstances(nodes: NodeSummary[] | undefined, nodesError: unknown, query: AdminInstanceQuery) {
   const key = adminInstancesKey(nodes, query, Boolean(nodesError))
   const result = useSWR(
     key,
     () => {
-      if (nodesError) {
-        if (query.status === 'history') throw nodesError
-        return instanceAdminApi.legacyInventory()
-      }
+      if (nodesError) return instanceAdminApi.legacyInventory()
       return instanceAdminApi.inventory(nodes ?? [], query.status, query.nodeId)
     },
     {
-      keepPreviousData: true,
       revalidateOnFocus: true,
       refreshWhenHidden: false,
       refreshInterval: query.status === 'active' ? 10_000 : 0,
     }
   )
 
+  const inventory = result.data
+  const nodeError = query.nodeId || query.status === 'history' ? nodesError : undefined
+  const error =
+    nodeError ?? result.error ?? (inventory?.loadedNodeIds.length === 0 ? inventory.failures?.[0] : undefined)
   return {
-    inventory: result.data,
-    error: result.error,
-    isLoading: Boolean(key) && !result.data && !result.error,
-    isRefreshing: result.isValidating,
+    inventory: error ? undefined : inventory,
+    error,
+    isLoading: Boolean(key) && !result.data && !error,
     mutate: result.mutate,
   }
 }

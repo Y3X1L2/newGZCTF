@@ -3,3 +3,6 @@ allowBuilds:
 
 overrides:
   canvas: npm:dry-uninstall
+
+patchedDependencies:
+  http-proxy@1.18.1: patches/http-proxy@1.18.1.patch

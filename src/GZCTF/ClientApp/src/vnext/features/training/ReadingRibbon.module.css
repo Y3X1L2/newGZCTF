@@ -1,0 +1,29 @@
+.bookmark {
+  position: absolute;
+  inset-block-start: var(--ribbon-top, 0px);
+  inset-inline-start: var(--ribbon-left, 50%);
+  transform: translateX(-50%);
+  width: 16px;
+  height: 20px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--yn-color-text) 14%, transparent));
+}
+
+.bookmark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  background:
+    linear-gradient(to bottom, var(--yn-color-signal-hover), transparent 4px),
+    repeating-linear-gradient(115deg, transparent 0 1px, color-mix(in srgb, var(--yn-color-canvas) 12%, transparent) 1px 2px),
+    var(--yn-color-signal);
+  box-shadow: inset 1px 0 var(--yn-color-signal-hover), inset -1px 0 var(--yn-color-signal-hover);
+}
+
+.bookmark::after {
+  content: '';
+  position: absolute;
+  inset: 2px 2px 4px;
+  border-inline: 1px dashed color-mix(in srgb, var(--yn-color-on-ink) 60%, transparent);
+}

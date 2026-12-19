@@ -1,36 +1,29 @@
-import { ArrowLeft, LayoutTemplate } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { ArrowLeft } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { currentModule } from '../../app/shell/moduleRegistry'
+import { ActionLink } from '../../shared/Interaction'
+import { PageShell, SurfaceCard } from '../../shared/Layout'
+import { PageHeader } from '../../shared/Primitives'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
 import styles from './PendingPage.module.css'
 
 export function PendingPage() {
   const location = useLocation()
   const module = currentModule(location.pathname)
-  useVNextPageTitle(module.label)
+  const title = module.route === '/' ? '页面暂未开放' : `${module.label}暂未开放`
+  useVNextPageTitle(title)
 
   return (
-    <div className={styles.page}>
-      <section className={styles.state}>
-        <div className={styles.geometry} aria-hidden="true">
-          <span />
-          <span />
-          <i />
-        </div>
-        <span className={styles.icon}>
-          <LayoutTemplate size={22} />
-        </span>
-        <h1>{module.label}暂未开放</h1>
+    <PageShell className={styles.page} variant="reading">
+      <SurfaceCard className={styles.letter} padding="lg">
+        <PageHeader border={false} title={title} />
         <div className={styles.actions}>
-          <Link className={styles.primaryAction} to="/">
-            <ArrowLeft size={17} />
+          <ActionLink icon={<ArrowLeft aria-hidden="true" size={16} />} shape="pill" to="/" tone="primary">
             返回首页
-          </Link>
-          <Link className={styles.secondaryAction} to="/games">
-            查看赛事列表
-          </Link>
+          </ActionLink>
+          <ActionLink shape="pill" to="/games">查看赛事列表</ActionLink>
         </div>
-      </section>
-    </div>
+      </SurfaceCard>
+    </PageShell>
   )
 }

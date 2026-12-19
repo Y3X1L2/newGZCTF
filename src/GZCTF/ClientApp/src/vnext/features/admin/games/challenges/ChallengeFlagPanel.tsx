@@ -1,4 +1,4 @@
-import { Edit3, ExternalLink, Flag, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, Flag, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   AnswerType,
@@ -9,14 +9,17 @@ import {
   FlagScoreMode,
   TaskStatus,
 } from '@Api'
-import { ActionButton, VNextConfirmDialog } from '../../../../shared/Interaction'
+import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../../shared/Interaction'
+import { safeResourceHref } from '../../../../shared/urls'
 import { gameAdminApi } from '../../api'
+import table from '../../shared/AdminTable.module.css'
 import { StatusBadge } from '../../shared/AdminWorkbench'
-import { FlagEditorDialog } from './FlagEditorDialog'
-import { flagCreatePayload, type FlagEditorDraft } from './flagEditorModel'
+import layout from '../../shared/EditorLayout.module.css'
+import { EditDeleteActions } from '../../shared/TableActions'
 import styles from './ChallengeEditorPanels.module.css'
-
-export type ChallengeEditorFeedback = (tone: 'success' | 'danger' | 'neutral', message: string) => void
+import { FlagEditorDialog } from './FlagEditorDialog'
+import type { ChallengeEditorFeedback } from './challengeEditorModel'
+import { flagCreatePayload, type FlagEditorDraft } from './flagEditorModel'
 
 function answerTypeLabel(answerType?: AnswerType) {
   if (answerType === AnswerType.File) return '文件答案'
@@ -51,10 +54,10 @@ export function ChallengeFlagPanel({
 
   if (challenge.type === ChallengeType.DynamicContainer) {
     return (
-      <div className={styles.noticePanel}>
+      <InlineFeedback>
         <strong>动态容器使用 Flag 模板</strong>
-        <p>运行环境按模板为每支队伍生成唯一 Flag。</p>
-      </div>
+        <div>运行环境按模板为每支队伍生成唯一 Flag。</div>
+      </InlineFeedback>
     )
   }
   const nextOrderIndex = Math.max(0, ...flags.map((item) => item.orderIndex ?? 0)) + 1
@@ -87,7 +90,9 @@ export function ChallengeFlagPanel({
     try {
       const result = await gameAdminApi.removeFlag(gameId, challenge.id, deletingFlag.id)
       if (result !== TaskStatus.Success) {
-        throw new Error(result === TaskStatus.Failed ? '该 Flag 已产生解题记录，服务端拒绝删除。' : `删除未完成：${result}`)
+        throw new Error(
+          result === TaskStatus.Failed ? '该 Flag 已产生解题记录，服务端拒绝删除。' : `删除未完成：${result}`
+        )
       }
       await onChanged()
       onFeedback('success', `${flagLabel(deletingFlag)} 已删除。`)
@@ -98,11 +103,13 @@ export function ChallengeFlagPanel({
   }
 
   return (
-    <div className={styles.panelStack}>
-      <div className={styles.panelToolbar}>
-        <div>
+    <div className={layout.stack}>
+      <div className={layout.heading}>
+        <div className={styles.identity}>
           <strong>{flags.length} 条判题规则</strong>
-          <span>{dynamicAttachment ? '每条 Flag 对应一份队伍附件。' : '支持多阶段 Flag、固定分值和独立尝试次数。'}</span>
+          <span className={layout.note}>
+            {dynamicAttachment ? '每条 Flag 对应一份队伍附件。' : '支持多阶段 Flag、固定分值和独立尝试次数。'}
+          </span>
         </div>
         <ActionButton
           disabled={pending}
@@ -122,48 +129,42 @@ export function ChallengeFlagPanel({
           {flags.map((item) => (
             <article className={styles.flagRow} key={item.id ?? `${item.orderIndex}-${item.flag}`}>
               <div className={styles.flagIdentity}>
-                <span className={styles.flagIcon}><Flag size={15} /></span>
-                <div>
-                  <strong>{flagLabel(item)}</strong>
-                  <code title={item.flag}>{item.flag || '未配置判定值'}</code>
+                <span className={styles.flagIcon}>
+                  <Flag size={15} />
+                </span>
+                <div className={styles.identity}>
+                  <strong className={styles.name}>{flagLabel(item)}</strong>
+                  <code className={styles.code} title={item.flag}>
+                    {item.flag || '未配置判定值'}
+                  </code>
                 </div>
               </div>
               <div className={styles.flagMeta}>
                 <StatusBadge tone="info">{answerTypeLabel(item.answerType)}</StatusBadge>
-                <span>{item.scoreMode === FlagScoreMode.FixedScore ? `${item.fixedScore ?? 0} 分` : '继承动态分值'}</span>
+                <span>
+                  {item.scoreMode === FlagScoreMode.FixedScore ? `${item.fixedScore ?? 0} 分` : '继承动态分值'}
+                </span>
                 <span>{item.maxAttempts ? `${item.maxAttempts} 次` : '不限尝试'}</span>
-                {item.attachment?.url ? (
-                  <a href={item.attachment.url} rel="noreferrer" target="_blank">
+                {safeResourceHref(item.attachment?.url) ? (
+                  <a className={table.entry} href={item.attachment?.url ?? undefined} rel="noreferrer" target="_blank">
                     附件 <ExternalLink size={13} />
                   </a>
                 ) : null}
               </div>
-              <div className={styles.rowActions}>
-                <button
-                  aria-label={`编辑 ${flagLabel(item)}`}
-                  disabled={pending}
-                  onClick={() => {
-                    setEditingFlag(item)
-                    setDialogOpen(true)
-                  }}
-                  type="button"
-                >
-                  <Edit3 size={15} />
-                </button>
-                <button
-                  aria-label={`删除 ${flagLabel(item)}`}
-                  disabled={pending}
-                  onClick={() => setDeletingFlag(item)}
-                  type="button"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
+              <EditDeleteActions
+                name={flagLabel(item)}
+                disabled={pending}
+                onEdit={() => {
+                  setEditingFlag(item)
+                  setDialogOpen(true)
+                }}
+                onDelete={() => setDeletingFlag(item)}
+              />
             </article>
           ))}
         </div>
       ) : (
-        <div className={styles.emptyPanel}>当前没有 Flag。除动态容器题外，题目发布前应至少配置一条判题规则。</div>
+        <InlineFeedback>当前没有 Flag。除动态容器题外，题目发布前应至少配置一条判题规则。</InlineFeedback>
       )}
 
       <FlagEditorDialog

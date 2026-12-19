@@ -11,13 +11,13 @@ import {
   Link2,
   MoreHorizontal,
   Pencil,
-  RefreshCw,
   Settings2,
   Trash2,
   Upload,
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { RefreshButton } from '../../../../../shared/Interaction'
 import { useWorkspaceApi, ApiError, type Asset, type Schema } from '../../api/client'
 import { ErrorMessage, Loading } from '../../foundation/Feedback'
 import { dateTime } from '../../foundation/format'
@@ -150,14 +150,11 @@ export function FileWorkspace({
           <span>文件</span>
         </div>
         <div className={styles.tools}>
-          <ActionIcon
-            variant="subtle"
-            aria-label="刷新文件"
-            onClick={() => void refresh()}
-            loading={listing.isFetching}
-          >
-            <RefreshCw size={16} />
-          </ActionIcon>
+          <RefreshButton
+            iconOnly size="sm" label="刷新文件"
+            disabled={listing.isFetching}
+            onRefresh={refresh}
+          />
           <Button
             variant="default"
             size="compact-sm"

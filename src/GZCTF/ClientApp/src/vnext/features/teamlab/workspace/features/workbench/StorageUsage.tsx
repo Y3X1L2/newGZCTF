@@ -1,7 +1,8 @@
-import { ActionIcon, Popover } from '@mantine/core'
+import { Popover } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, HardDrive, RefreshCw } from 'lucide-react'
+import { ChevronDown, HardDrive } from 'lucide-react'
 import { useId, useState } from 'react'
+import { RefreshButton } from '../../../../../shared/Interaction'
 import { useWorkspaceApi } from '../../api/client'
 import { ErrorMessage, Loading } from '../../foundation/Feedback'
 import { byteUnit, reading } from '../../foundation/format'
@@ -46,15 +47,11 @@ export function StorageUsage({ id, revision }: { id: string; revision: number })
       <Popover.Dropdown className={styles.storageDetails} bg="var(--surface)">
         <div className={styles.storageHeading}>
           <h3>环境存储</h3>
-          <ActionIcon
-            data-autofocus
-            variant="subtle"
-            aria-label="刷新存储占用"
-            loading={usage.isFetching}
-            onClick={() => void usage.refetch()}
-          >
-            <RefreshCw size={16} />
-          </ActionIcon>
+          <RefreshButton
+            data-autofocus iconOnly size="sm" label="刷新存储占用"
+            disabled={usage.isFetching}
+            onRefresh={() => usage.refetch()}
+          />
         </div>
         <ErrorMessage error={usage.error} />
         {usage.isPending && <Loading />}

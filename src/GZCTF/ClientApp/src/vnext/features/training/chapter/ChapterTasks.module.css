@@ -1,0 +1,32 @@
+.task {
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-3);
+
+  scroll-margin-top: calc(var(--yn-context-height) + var(--yn-space-4));
+}
+
+.actions,
+.finished {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--yn-space-3);
+}
+
+.complete { margin-inline-start: auto; }
+
+.finished,
+.detail {
+  margin: 0;
+  font-size: var(--yn-font-sm);
+  line-height: 1.65;
+}
+
+.finished { color: var(--yn-color-brand-strong); }
+.detail { color: var(--yn-color-muted); }
+.taskLink {
+  color: var(--yn-color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}

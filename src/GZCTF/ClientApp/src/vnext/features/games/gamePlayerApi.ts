@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+import { useSWRConfig } from 'swr'
 import api, { AnswerResult, GameJoinModel, VmStatusResponse } from '@Api'
 
 export type PlayerVmStatus = VmStatusResponse & {
@@ -17,8 +19,8 @@ export function usePlayerTeams(enabled: boolean) {
   return api.team.useTeamGetTeamsInfo(swrOptions, enabled)
 }
 
-export function useGameNotices(gameId: number, count: number, enabled: boolean) {
-  return api.game.useGameNotices(gameId, { count, skip: 0 }, swrOptions, enabled)
+export function useGameNotices(gameId: number, count: number, enabled: boolean, refreshInterval = 0) {
+  return api.game.useGameNotices(gameId, { count, skip: 0 }, { ...swrOptions, refreshInterval }, enabled)
 }
 
 export function useGameJoinCheck(gameId: number, enabled: boolean) {
@@ -44,6 +46,20 @@ export function useGameChallenge(gameId: number, challengeId: number, refreshInt
 
 export function useGameScoreboard(gameId: number, refreshInterval: number) {
   return api.game.useGameScoreboard(gameId, { ...swrOptions, refreshInterval })
+}
+
+export function useRefreshAcceptedSubmission() {
+  const { cache, mutate } = useSWRConfig()
+  return useCallback(async (gameId: number, challengeId: number) => {
+    const base = `/api/game/${gameId}`
+    const keys = [`${base}/details`, `${base}/challenges/${challengeId}`, `${base}/scoreboard`]
+    await Promise.all(keys.map((key) => mutate(key)))
+    // SWR keeps stale data and puts revalidation errors in the provider cache.
+    for (const key of keys) {
+      const error = cache.get(key)?.error
+      if (error) throw error
+    }
+  }, [cache, mutate])
 }
 
 export const gamePlayerApi = {
@@ -83,12 +99,5 @@ export const gamePlayerApi = {
   async submissionStatus(gameId: number, challengeId: number, submitId: number) {
     const response = await api.game.gameStatus(gameId, challengeId, submitId)
     return response.data ?? AnswerResult.NotFound
-  },
-  async refreshAcceptedSubmission(gameId: number, challengeId: number) {
-    await Promise.all([
-      api.game.mutateGameChallengesWithTeamInfo(gameId),
-      api.game.mutateGameGetChallenge(gameId, challengeId),
-      api.game.mutateGameScoreboard(gameId),
-    ])
   },
 }

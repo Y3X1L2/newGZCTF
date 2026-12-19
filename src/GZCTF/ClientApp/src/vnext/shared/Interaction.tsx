@@ -1,9 +1,15 @@
-import { LoaderCircle, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import styles from './Interaction.module.css'
+import { errorMessage } from './errors'
+import { ActionButton, InlineFeedback, type ActionTone } from './Actions'
+import { TextField } from './FormControls'
+import overlayStyles from './Overlay.module.css'
+import paperStyles from './PaperDialog.module.css'
 
-export type ActionTone = 'primary' | 'secondary' | 'danger' | 'ghost'
+export { ActionButton, ActionLink, InlineFeedback, RefreshButton, type ActionTone } from './Actions'
+
 export type DrawerSide = 'left' | 'right'
 export type DrawerSize = 'narrow' | 'medium' | 'wide'
 export type DrawerRequestClose = (afterClose?: () => void) => void
@@ -13,7 +19,7 @@ const drawerCloseFallbackMs = 1000
 let bodyScrollLockCount = 0
 let bodyOverflowBeforeLock = ''
 
-function acquireBodyScrollLock() {
+export function acquireBodyScrollLock() {
   if (bodyScrollLockCount === 0) {
     bodyOverflowBeforeLock = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -25,143 +31,140 @@ function acquireBodyScrollLock() {
   }
 }
 
-export function ActionButton({
-  children,
-  tone = 'secondary',
-  icon,
-  className,
-  loading = false,
-  loadingLabel,
-  disabled,
-  onClick,
-  ...props
-}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
-  tone?: ActionTone
-  icon?: ReactNode
-  loading?: boolean
-  loadingLabel?: string
-  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => unknown
-}) {
-  const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const pendingRef = useRef(false)
-  const busy = loading || pending
-  const handleClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (disabled || loading || pendingRef.current) {
-      event.preventDefault()
-      return
-    }
-    setFailed(false)
-    try {
-      const result = onClick?.(event)
-      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-        pendingRef.current = true
-        setPending(true)
-        await result
-      }
-    } catch {
-      // Feature controllers own domain errors. Keep an uncaught action failure visible too.
-      setFailed(true)
-    } finally {
-      pendingRef.current = false
-      setPending(false)
-    }
+function wrapDialogTab(event: React.KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab' || event.defaultPrevented) return
+  if (event.target instanceof Element && event.target.closest('dialog') !== event.currentTarget) return
+  const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+    'button, a[href], input, select, textarea, [tabindex], [contenteditable="true"], summary'
+  )).filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') && el.checkVisibility())
+  const first = controls[0]
+  const last = controls.at(-1)
+  if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target.focus()
   }
-
-  return (
-    <>
-      <button
-        {...props}
-        aria-busy={busy || undefined}
-        className={`${styles.actionButton} ${styles[`actionButton_${tone}`]} ${className ?? ''}`}
-        disabled={disabled || busy}
-        onClick={handleClick}
-      >
-        {busy ? <LoaderCircle aria-hidden="true" className={`${styles.actionSpinner} ${!icon && !loadingLabel ? styles.actionSpinnerOverlay : ''}`} size={16} /> : icon}
-        <span className={busy && !icon && !loadingLabel ? styles.actionLabelPending : undefined}>{busy && loadingLabel ? loadingLabel : children}</span>
-      </button>
-      {busy ? <span className={styles.actionAnnouncement} role="status">正在处理，请稍候</span> : null}
-      {failed ? <span className={styles.actionError} role="alert">操作未完成，请重试。</span> : null}
-    </>
-  )
 }
 
-export function InlineFeedback({
-  tone = 'neutral',
-  children,
-}: {
-  tone?: 'success' | 'danger' | 'neutral'
-  children: ReactNode
-}) {
-  return <div aria-live={tone === 'danger' ? 'assertive' : 'polite'} className={`${styles.feedback} ${styles[`feedback_${tone}`]}`} role={tone === 'danger' ? 'alert' : 'status'}>{children}</div>
-}
-
-export function VNextDialog({
-  open,
-  eyebrow,
-  title,
-  description,
-  onClose,
-  children,
-  footer,
-  wide = false,
-  closeDisabled = false,
-}: {
+interface DialogProps {
   open: boolean
-  eyebrow: string
-  title: string
+  eyebrow?: ReactNode
+  title: ReactNode
+  headingAside?: ReactNode
   description?: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  className?: string
   wide?: boolean
   closeDisabled?: boolean
-}) {
+  paperTransition?: boolean
+  onAfterClose?: () => void
+}
+
+export function VNextDialog(props: DialogProps) {
+  if (!props.paperTransition) return <DialogSurface {...props} />
+  return <AnimatePresence>{props.open && <DialogSurface key="paper" {...props} />}</AnimatePresence>
+}
+
+function DialogSurface({
+  open, eyebrow, title, headingAside, description, onClose, children, footer, className,
+  wide, closeDisabled, paperTransition, onAfterClose,
+}: DialogProps) {
+  const present = useIsPresent()
+  const reduceMotion = useReducedMotion()
+  const afterCloseRef = useRef(onAfterClose)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => { afterCloseRef.current = onAfterClose }, [onAfterClose])
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      if (paperTransition) closeButton.current?.focus({ preventScroll: true })
+    }
     if (!open && dialog.open) dialog.close()
-  }, [open])
+    return () => {
+      if (dialog.open) {
+        // AnimatePresence retains the native modal and its contents until the paper has settled.
+        dialog.close()
+        if (paperTransition) afterCloseRef.current?.()
+      }
+    }
+  }, [open, paperTransition])
+
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (paperTransition && present && dialog?.open && !dialog.contains(document.activeElement)) {
+      closeButton.current?.focus({ preventScroll: true })
+    }
+  }, [paperTransition, present])
 
   useEffect(() => {
     if (!open) return undefined
     return acquireBodyScrollLock()
   }, [open])
 
+  const Surface = paperTransition ? motion.dialog : 'dialog'
+  const motionProps = paperTransition ? {
+    initial: reduceMotion ? false as const : { opacity: 0, scale: 0.96, y: 10 },
+    animate: { opacity: 1, scale: 1, y: 0 },
+    exit: { opacity: 0, scale: 0.96, y: 10 },
+    transition: { duration: reduceMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] as const },
+  } : {}
+  const blockClose = closeDisabled || (paperTransition && !present)
+
   return createPortal(
-    <dialog
+    <Surface
+      {...motionProps}
+      data-exiting={paperTransition && !present ? true : undefined}
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`${styles.dialog} ${wide ? styles.dialogWide : ''}`}
+      className={[overlayStyles.dialog, wide && overlayStyles.dialogWide, paperTransition && paperStyles.paper, className].filter(Boolean).join(' ')}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
-        if (!closeDisabled) onClose()
+        if (!blockClose) onClose()
       }}
       onClick={(event) => {
-        if (!closeDisabled && event.currentTarget === event.target) onClose()
+        if (!blockClose && event.currentTarget === event.target) onClose()
       }}
+      onKeyDown={wrapDialogTab}
       ref={ref}
     >
-      <div className={styles.dialogPanel}>
-        <header className={styles.dialogHeader}>
-          <div>
-            <span>{eyebrow}</span>
-            <h2 id={titleId}>{title}</h2>
-            {description ? <p id={descriptionId}>{description}</p> : null}
+      <div className={overlayStyles.dialogPanel} inert={paperTransition && !present}>
+        <header className={overlayStyles.dialogHeader}>
+          <div className={overlayStyles.dialogHeadingCopy}>
+            {eyebrow ? <span className={overlayStyles.dialogEyebrow}>{eyebrow}</span> : null}
+            <h2 className={overlayStyles.dialogTitle} id={titleId}>
+              {title}
+            </h2>
+            {description ? (
+              <p className={overlayStyles.dialogDescription} id={descriptionId}>
+                {description}
+              </p>
+            ) : null}
           </div>
-          <button aria-label="关闭" disabled={closeDisabled} onClick={onClose} type="button">
+          {headingAside}
+          <button
+            ref={closeButton}
+            aria-label="关闭"
+            className={overlayStyles.dialogClose}
+            disabled={blockClose}
+            onClick={onClose}
+            type="button"
+          >
             <X size={19} />
           </button>
         </header>
-        <div className={styles.dialogBody}>{children}</div>
-        {footer ? <footer className={styles.dialogFooter}>{footer}</footer> : null}
+        <div className={overlayStyles.dialogBody}>{children}</div>
+        {footer ? <footer className={overlayStyles.dialogFooter}>{footer}</footer> : null}
       </div>
-    </dialog>,
+    </Surface>,
     document.body
   )
 }
@@ -188,19 +191,26 @@ export function VNextConfirmDialog({
   tone?: Extract<ActionTone, 'primary' | 'danger'>
 }) {
   const [input, setInput] = useState('')
+  const [failure, setFailure] = useState('')
   const [confirming, setConfirming] = useState(false)
   const accepted = !confirmationText || input === confirmationText
 
   useEffect(() => {
-    if (!open) setInput('')
+    if (!open) {
+      setInput('')
+      setFailure('')
+    }
   }, [open])
 
   const confirm = async () => {
     if (!accepted || confirming) return
+    setFailure('')
     setConfirming(true)
     try {
       const result = await onConfirm()
       if (result !== false) onClose()
+    } catch (error) {
+      setFailure(errorMessage(error, '操作失败，请重试。'))
     } finally {
       setConfirming(false)
     }
@@ -208,8 +218,8 @@ export function VNextConfirmDialog({
 
   return (
     <VNextDialog
+      closeDisabled={confirming}
       description={description}
-      eyebrow="CONFIRM ACTION"
       footer={
         <>
           <ActionButton disabled={confirming} onClick={onClose} type="button">
@@ -225,15 +235,17 @@ export function VNextConfirmDialog({
       }}
       open={open}
       title={title}
-      closeDisabled={confirming}
     >
-      <div className={styles.confirmContent}>
-        <p>{message}</p>
+      <div className={overlayStyles.confirmContent}>
+        <p className={overlayStyles.confirmMessage}>{message}</p>
+        {failure && <InlineFeedback tone="danger">{failure}</InlineFeedback>}
         {confirmationText ? (
-          <label className={styles.confirmField}>
-            <span>请输入“{confirmationText}”确认</span>
-            <input autoComplete="off" onChange={(event) => setInput(event.currentTarget.value)} value={input} />
-          </label>
+          <TextField
+            autoComplete="off"
+            label={`请输入“${confirmationText}”确认`}
+            onValueChange={setInput}
+            value={input}
+          />
         ) : null}
       </div>
     </VNextDialog>
@@ -253,7 +265,7 @@ export function VNextDrawer({
   bodyPadding = 'default',
 }: {
   open: boolean
-  eyebrow: string
+  eyebrow?: string
   title: string
   description?: string
   onClose: () => void
@@ -336,12 +348,13 @@ export function VNextDrawer({
     }
   }, [open])
 
-  useEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    const drawer = ref.current
+    return () => {
       if (closeTimeoutRef.current !== null) window.clearTimeout(closeTimeoutRef.current)
-    },
-    []
-  )
+      if (drawer?.open) drawer.close()
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return undefined
@@ -352,16 +365,18 @@ export function VNextDrawer({
     <dialog
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
-      className={`${styles.drawer} ${styles[`drawer_${side}`]} ${styles[`drawer_${size}`]} ${
+      className={`${overlayStyles.drawer} ${overlayStyles[`drawer_${side}`]} ${overlayStyles[`drawer_${size}`]} ${
         drawerState === 'opening'
-          ? styles.drawerOpening
+          ? overlayStyles.drawerOpening
           : drawerState === 'open'
-            ? styles.drawerOpen
+            ? overlayStyles.drawerOpen
             : drawerState === 'closing'
-              ? styles.drawerClosing
+              ? overlayStyles.drawerClosing
               : ''
       }`}
       onCancel={(event) => {
+        // 由 portal 打开的内层弹窗也会沿 React 树冒泡取消事件。
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         requestClose()
       }}
@@ -371,11 +386,11 @@ export function VNextDrawer({
       ref={ref}
     >
       <div
-        className={`${styles.drawerPanel} ${
+        className={`${overlayStyles.drawerPanel} ${
           drawerState === 'opening'
-            ? styles.drawerPanelOpening
+            ? overlayStyles.drawerPanelOpening
             : drawerState === 'closing'
-              ? styles.drawerPanelClosing
+              ? overlayStyles.drawerPanelClosing
               : ''
         }`}
         onAnimationEnd={(event) => {
@@ -387,25 +402,69 @@ export function VNextDrawer({
           if (drawerState === 'opening') setDrawerState('open')
         }}
       >
-        <header className={styles.dialogHeader}>
-          <div>
-            <span>{eyebrow}</span>
-            <h2 id={titleId}>{title}</h2>
-            {description ? <p id={descriptionId}>{description}</p> : null}
+        <header className={overlayStyles.dialogHeader}>
+          <div className={overlayStyles.dialogHeadingCopy}>
+            {eyebrow ? <span className={overlayStyles.dialogEyebrow}>{eyebrow}</span> : null}
+            <h2 className={overlayStyles.dialogTitle} id={titleId}>
+              {title}
+            </h2>
+            {description ? (
+              <p className={overlayStyles.dialogDescription} id={descriptionId}>
+                {description}
+              </p>
+            ) : null}
           </div>
-          <button aria-label="关闭" onClick={() => requestClose()} type="button">
+          <button
+            aria-label="关闭"
+            className={overlayStyles.dialogClose}
+            onClick={() => requestClose()}
+            type="button"
+          >
             <X size={19} />
           </button>
         </header>
-        <div className={`${styles.drawerBody} ${bodyPadding === 'none' ? styles.drawerBodyFlush : ''}`}>
+        <div className={`${overlayStyles.drawerBody} ${bodyPadding === 'none' ? overlayStyles.drawerBodyFlush : ''}`}>
           {typeof children === 'function' ? children(requestClose) : children}
         </div>
         {footer ? (
-          <footer className={styles.dialogFooter}>
+          <footer className={overlayStyles.dialogFooter}>
             {typeof footer === 'function' ? footer(requestClose) : footer}
           </footer>
         ) : null}
       </div>
     </dialog>
+  )
+}
+
+/** 通用实体详情侧抽屉：前后台详情预览共用，默认不强制渲染英文 eyebrow。 */
+export function DetailDrawer({
+  open,
+  title,
+  description,
+  eyebrow,
+  onClose,
+  children,
+  footer,
+}: {
+  open: boolean
+  title: string
+  description?: string
+  eyebrow?: string
+  onClose: () => void
+  children: DrawerContent
+  footer?: DrawerContent
+}) {
+  return (
+    <VNextDrawer
+      description={description}
+      eyebrow={eyebrow}
+      footer={footer}
+      onClose={onClose}
+      open={open}
+      size="wide"
+      title={title}
+    >
+      {children}
+    </VNextDrawer>
   )
 }

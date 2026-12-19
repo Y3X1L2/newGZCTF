@@ -11,6 +11,10 @@ export function safeResourceHref(value?: string | null) {
   }
 }
 
+export function isHttpUrl(value: string) {
+  return /^https?:\/\//i.test(value) && safeResourceHref(value) !== null
+}
+
 export function externalEntryHref(entry?: string | null) {
   const normalized = entry?.trim()
   if (!normalized || /\s/.test(normalized)) return null

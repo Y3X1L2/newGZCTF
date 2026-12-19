@@ -1,3 +1,4 @@
+import useSWR from 'swr'
 import api, { OSType, TrainingCourseImageTemplateModel } from '@Api'
 
 export interface CourseRegistrySummary {
@@ -16,15 +17,21 @@ async function responseError(response: Response, fallback: string) {
   return fallback
 }
 
-export const courseEnvironmentApi = {
-  async registry(courseId: number) {
-    const response = await fetch(`/api/admin/training/courses/${courseId}/image-templates/docker-registry`, {
-      credentials: 'include',
-    })
-    if (!response.ok) throw new Error(await responseError(response, 'Registry 状态读取失败。'))
-    return (await response.json()) as CourseRegistrySummary
-  },
+// 生成客户端把仓库摘要标成 Blob，上传参数也缺少文件字段，保留这两处显式适配。
+export function useCourseRegistry(courseId: number) {
+  const url = '/api/admin/training/courses/' + courseId + '/image-templates/docker-registry'
+  return useSWR<CourseRegistrySummary>(
+    url,
+    async () => {
+      const response = await fetch(url, { credentials: 'include' })
+      if (!response.ok) throw new Error(await responseError(response, '镜像仓库状态读取失败。'))
+      return response.json()
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  )
+}
 
+export const courseEnvironmentApi = {
   async registerDocker(courseId: number, data: { name: string; registryUrl: string; registryAuth: string | null }) {
     await api.trainingCourseAdmin.trainingCourseAdminRegisterDockerTemplate(courseId, {
       ...data,

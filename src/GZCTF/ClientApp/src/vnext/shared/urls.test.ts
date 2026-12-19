@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { externalEntryHref, safeResourceHref } from './urls'
+import { externalEntryHref, isHttpUrl, safeResourceHref } from './urls'
 
 describe('externalEntryHref', () => {
   it('adds an HTTP scheme to host and port entries', () => {
@@ -32,5 +32,14 @@ describe('safeResourceHref', () => {
     expect(safeResourceHref('file:///etc/passwd')).toBeNull()
     expect(safeResourceHref('//untrusted.test/file')).toBeNull()
     expect(safeResourceHref('https://')).toBeNull()
+  })
+})
+
+describe('remote attachments', () => {
+  it('accepts only absolute HTTP(S) addresses without embedded credentials', () => {
+    expect(isHttpUrl('https://example.test/archive.zip')).toBe(true)
+    expect(isHttpUrl('/archive.zip')).toBe(false)
+    expect(isHttpUrl('https://name@example.test/archive.zip')).toBe(false)
+    expect(isHttpUrl('file:///archive.zip')).toBe(false)
   })
 })

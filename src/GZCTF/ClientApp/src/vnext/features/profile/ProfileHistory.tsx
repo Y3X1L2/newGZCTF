@@ -1,10 +1,9 @@
 import { BookOpenCheck, Flag, GraduationCap, Network, ShieldCheck, Trophy } from 'lucide-react'
 import { ComponentType } from 'react'
-import { Link } from 'react-router'
+import { HairlineItem, HairlineList, SectionHeader, SurfaceCard } from '../../shared'
 import { ActionButton } from '../../shared/Interaction'
+import layout from './UserProfilePage.module.css'
 import type { UserProfileHistoryItem } from './api/userProfileApi'
-import type { ProfileTab } from './profileDomain'
-import styles from './UserProfilePage.module.css'
 
 const historyIcons: Record<string, ComponentType<{ size?: number }>> = {
   challenge: Flag,
@@ -13,13 +12,6 @@ const historyIcons: Record<string, ComponentType<{ size?: number }>> = {
   penetration: Network,
   training: BookOpenCheck,
   teaching: GraduationCap,
-}
-
-const historyTitles: Record<ProfileTab, string> = {
-  overview: '近期经历',
-  challenges: '公开解题记录',
-  games: '赛事与攻防经历',
-  training: '培训与授课经历',
 }
 
 function formatOccurredAt(value: number) {
@@ -33,24 +25,7 @@ function formatOccurredAt(value: number) {
   }).format(value)
 }
 
-function HistoryContent({ item }: { item: UserProfileHistoryItem }) {
-  const Icon = historyIcons[item.type] ?? Flag
-  return (
-    <>
-      <span className={styles.historyIcon}>
-        <Icon size={16} />
-      </span>
-      <span className={styles.historyCopy}>
-        <time>{formatOccurredAt(item.occurredAt)}</time>
-        <strong>{item.title}</strong>
-        <small>{item.summary}</small>
-      </span>
-    </>
-  )
-}
-
 export function ProfileHistory({
-  tab,
   items,
   loading,
   loadingMore,
@@ -58,7 +33,6 @@ export function ProfileHistory({
   hasMore,
   onLoadMore,
 }: {
-  tab: ProfileTab
   items: UserProfileHistoryItem[]
   loading: boolean
   loadingMore: boolean
@@ -67,41 +41,40 @@ export function ProfileHistory({
   onLoadMore: () => void
 }) {
   return (
-    <section className={styles.profilePanel}>
-      <header className={styles.panelHeading}>
-        <div>
-          <span className={styles.panelEyebrow}>HISTORY</span>
-          <h2>{historyTitles[tab]}</h2>
-        </div>
-      </header>
+    <SurfaceCard>
+      <SectionHeader title="近期经历" />
       {loading ? (
-        <div className={styles.panelLoading}>正在读取经历记录...</div>
+        <p className={layout.panelStatus} role="status">正在读取经历记录...</p>
       ) : failed ? (
-        <div className={styles.panelLoading}>经历记录暂时无法读取。</div>
+        <p className={layout.panelStatus} role="status">经历记录暂时无法读取。</p>
       ) : items.length ? (
-        <div className={styles.historyTimeline}>
-          {items.map((item) =>
-            item.route ? (
-              <Link className={styles.historyItem} key={item.id} to={item.route}>
-                <HistoryContent item={item} />
-              </Link>
-            ) : (
-              <div className={styles.historyItem} key={item.id}>
-                <HistoryContent item={item} />
-              </div>
+        <HairlineList aria-label="近期经历">
+          {items.map((item) => {
+            const Icon = historyIcons[item.type] ?? Flag
+            return (
+              <HairlineItem
+                key={item.id}
+                leading={<Icon size={16} />}
+                meta={
+                  <time dateTime={new Date(item.occurredAt).toISOString()}>{formatOccurredAt(item.occurredAt)}</time>
+                }
+                summary={item.summary}
+                title={item.title}
+                to={item.route || undefined}
+              />
             )
-          )}
-        </div>
+          })}
+        </HairlineList>
       ) : (
-        <div className={styles.panelLoading}>暂无公开记录。</div>
+        <p className={layout.panelStatus} role="status">暂无公开记录。</p>
       )}
       {hasMore ? (
-        <div className={styles.historyMore}>
+        <p>
           <ActionButton disabled={loadingMore} onClick={onLoadMore} type="button">
             {loadingMore ? '正在加载...' : '加载更多'}
           </ActionButton>
-        </div>
+        </p>
       ) : null}
-    </section>
+    </SurfaceCard>
   )
 }

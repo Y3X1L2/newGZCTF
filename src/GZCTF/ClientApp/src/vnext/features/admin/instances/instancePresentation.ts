@@ -23,6 +23,12 @@ export function instanceStatusMeta(instance: Pick<GlobalInstanceItem, 'status' |
   return { label: instance.status || '历史记录', tone: 'neutral' as AdminStatusTone }
 }
 
+export function instanceNeedsAttention(item: GlobalInstanceItem, now = Date.now()) {
+  if (!item.isActive) return false
+  const status = instanceStatusMeta(item)
+  return status.tone === 'danger' || (status.tone === 'success' && item.expectedStopAt != null && item.expectedStopAt < now)
+}
+
 export function instanceOwnerLabel(instance: GlobalInstanceItem) {
   return instance.teamName || instance.userName || '平台调度'
 }
@@ -40,3 +46,28 @@ export function instanceEntryLabel(instance: GlobalInstanceItem) {
 export function canDestroyInstance(instance: GlobalInstanceItem) {
   return instance.isActive && (instance.kind === 'container' || instance.kind === 'vm')
 }
+
+export function resourceKey(item: GlobalInstanceItem) {
+  return item.nodeId + ':' + item.kind + ':' + item.id
+}
+
+export function matchesInstance(item: GlobalInstanceItem, keyword: string, type: string) {
+  if (type && item.kind !== type) return false
+  return (
+    !keyword ||
+    [
+      item.id,
+      item.name,
+      instanceOwnerLabel(item),
+      instanceContextLabel(item),
+      item.nodeName,
+      item.image,
+      instanceEntryLabel(item),
+    ].some((value) => value?.toLowerCase().includes(keyword))
+  )
+}
+
+export const instanceTypeOptions = [
+  { value: '', label: '全部类型' },
+  ...['container', 'vm', 'pentest', 'teamlab'].map((value) => ({ value, label: instanceKindLabel(value) })),
+]

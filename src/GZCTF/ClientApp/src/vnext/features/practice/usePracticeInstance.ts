@@ -1,123 +1,124 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ContainerEntryStatus } from '@Api'
 import { errorMessage } from '../../shared/errors'
-import { RuntimeInstanceController, RuntimeInstancePhase } from '../challenge-runtime/types'
-import {
-  createContainer,
-  destroyContainer,
-  ExerciseDetailDto,
-  extendContainer,
-} from './api/practiceApi'
+import type { RuntimeInstanceController, RuntimeInstancePhase } from '../challenge-runtime/types'
+import { createContainer, destroyContainer, type ExerciseDetailDto, extendContainer } from './api/practiceApi'
 
+const pollIntervalMs = 2500
+const confirmationTimeoutMs = 15000
 const activeQueueStatuses = new Set(['Pending', 'Scheduling', 'Scheduled', 'Running'])
+const busyPhases = new Set<RuntimeInstancePhase>(['queued', 'provisioning', 'extending', 'stopping'])
 
 export function resolvedPracticePhase(detail?: ExerciseDetailDto): RuntimeInstancePhase {
-  const queue = detail?.queue
+  if (!detail) return 'idle'
+  const { context, queue } = detail
   if (queue && activeQueueStatuses.has(queue.status)) {
     if (queue.operation === 'Stop') return 'stopping'
     if (queue.operation === 'Extend') return 'extending'
-    return queue.queuePosition > 1 ? 'queued' : 'provisioning'
+    return queue.queuePosition > 1 || queue.peopleAhead > 0 ? 'queued' : 'provisioning'
   }
-  if (detail?.context.instanceEntryStatus === ContainerEntryStatus.Error) return 'failed'
-  if (detail?.context.instanceEntryStatus === ContainerEntryStatus.Pending) return 'provisioning'
-  return detail?.context.instanceEntry || detail?.context.closeTime ? 'running' : 'idle'
+  if (context.instanceEntryStatus === ContainerEntryStatus.Error) return 'failed'
+  if (context.instanceEntryStatus === ContainerEntryStatus.Pending) return 'provisioning'
+  if (context.instanceEntry?.trim()) return 'running'
+  if (queue?.status === 'Failed') return 'failed'
+  // 已获得租期不代表访问入口已经发布，仍需继续查询。
+  if (context.closeTime || context.instanceEntryStatus === ContainerEntryStatus.Ready) return 'provisioning'
+  return 'idle'
+}
+
+type Operation = 'provisioning' | 'extending' | 'stopping'
+const requests = { provisioning: createContainer, extending: extendContainer, stopping: destroyContainer }
+const failures = { provisioning: '靶机开启失败。', extending: '靶机延期失败。', stopping: '靶机销毁失败。' }
+
+export interface PracticeInstanceProps {
+  detail: ExerciseDetailDto
+  refresh: () => Promise<ExerciseDetailDto | undefined>
+  readFailed?: boolean
 }
 
 export function usePracticeInstance({
-  exerciseId,
   detail,
-  refreshDetail,
-}: {
-  exerciseId: number
-  detail?: ExerciseDetailDto
-  refreshDetail: () => Promise<ExerciseDetailDto | undefined>
-}): RuntimeInstanceController {
-  const [phase, setPhase] = useState<RuntimeInstancePhase>(() => resolvedPracticePhase(detail))
+  refresh: refreshDetail,
+  readFailed,
+}: PracticeInstanceProps): RuntimeInstanceController {
+  const [operation, setOperation] = useState<Operation | null>(null)
+  const [confirmation, setConfirmation] = useState<'waiting' | 'unknown' | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const next = resolvedPracticePhase(detail)
-    setPhase(next)
-    setError(next === 'failed'
-      ? detail?.queue?.errorMessage || detail?.context.instanceEntryError || '实例创建失败。'
-      : null)
-  }, [detail])
+  const reading = useRef(false)
+  const reported = resolvedPracticePhase(detail)
+  const phase = operation ?? (confirmation === 'waiting' && reported === 'idle' ? 'provisioning' : reported)
+  const busy = busyPhases.has(phase)
+  const { queue, context } = detail
 
   const refresh = useCallback(async () => {
+    if (reading.current) return
+    reading.current = true
     try {
       const next = await refreshDetail()
-      if (next) setPhase(resolvedPracticePhase(next))
+      setError(next ? null : '暂时无法读取靶机状态。')
     } catch (requestError) {
-      setError(errorMessage(requestError, '实例状态读取失败。'))
+      setError(errorMessage(requestError, '靶机状态读取失败。'))
+    } finally {
+      reading.current = false
     }
   }, [refreshDetail])
 
+  // 创建请求返回后，详情可能短暂保留旧值。仅等待调度确认的阶段设限，真实排队不超时。
   useEffect(() => {
-    if (!['queued', 'provisioning', 'extending', 'stopping'].includes(phase)) return undefined
-    const timer = window.setInterval(() => void refresh(), 2500)
+    if (!confirmation) return
+    if (reported !== 'idle') {
+      setConfirmation(null)
+      return
+    }
+    if (confirmation === 'unknown') return
+    const timer = window.setTimeout(() => setConfirmation('unknown'), confirmationTimeoutMs)
+    return () => window.clearTimeout(timer)
+  }, [confirmation, reported])
+
+  useEffect(() => {
+    if (!busy || operation) return
+    const timer = window.setInterval(() => void refresh(), pollIntervalMs)
     return () => window.clearInterval(timer)
-  }, [phase, refresh])
+  }, [busy, operation, refresh])
 
-  const create = useCallback(async () => {
-    if (!['idle', 'failed'].includes(phase)) return
+  async function run(action: Operation) {
+    if (busy) return
     setError(null)
-    setPhase('provisioning')
+    setConfirmation(null)
+    setOperation(action)
     try {
-      await createContainer(exerciseId)
-      window.setTimeout(() => void refresh(), 600)
+      await requests[action](detail.id)
+      if (action === 'provisioning') setConfirmation('waiting')
+      await refresh()
     } catch (requestError) {
-      setError(errorMessage(requestError, '实例创建失败，请稍后重试。'))
-      setPhase('failed')
+      setError(errorMessage(requestError, failures[action]))
+    } finally {
+      setOperation(null)
     }
-  }, [exerciseId, phase, refresh])
+  }
 
-  const extend = useCallback(async () => {
-    if (phase !== 'running') return
-    setError(null)
-    setPhase('extending')
-    try {
-      await extendContainer(exerciseId)
-      window.setTimeout(() => void refresh(), 600)
-    } catch (requestError) {
-      setError(errorMessage(requestError, '实例延期失败。'))
-      setPhase('running')
-    }
-  }, [exerciseId, phase, refresh])
-
-  const destroy = useCallback(async () => {
-    if (phase === 'idle') return
-    setError(null)
-    setPhase('stopping')
-    try {
-      await destroyContainer(exerciseId)
-      window.setTimeout(() => void refresh(), 600)
-    } catch (requestError) {
-      setError(errorMessage(requestError, '实例销毁失败。'))
-      setPhase(detail?.context.instanceEntry ? 'running' : 'failed')
-    }
-  }, [detail?.context.instanceEntry, exerciseId, phase, refresh])
-
+  const confirmationError =
+    confirmation === 'unknown' && reported === 'idle' ? '尚未收到靶机启动状态，请刷新确认。' : null
+  const readError = readFailed ? '暂时无法读取靶机状态，请刷新确认。' : null
+  const failure = phase === 'failed' ? queue?.errorMessage || context.instanceEntryError || '靶机未能就绪。' : null
+  const active = queue && activeQueueStatuses.has(queue.status) ? queue : null
   return {
     kind: 'docker',
     phase,
-    entry: detail?.context.instanceEntry ?? null,
-    entryStatus: detail?.context.instanceEntryStatus ?? null,
-    entryReadyAt: detail?.context.instanceEntryReadyAt ?? null,
-    entryError: detail?.context.instanceEntryError ?? null,
-    closeTime: detail?.context.closeTime ?? null,
-    vmStatus: detail?.queue ? {
-      stageMessage: detail.queue.stageMessage,
-      queue: {
-        queuePosition: detail.queue.queuePosition,
-        peopleAhead: detail.queue.peopleAhead,
-        targetNodeName: detail.queue.targetNodeName,
-      },
-    } : null,
-    error,
-    busy: ['queued', 'provisioning', 'extending', 'stopping'].includes(phase),
-    create,
-    extend,
-    destroy,
-    refresh,
+    entry: context.instanceEntry,
+    entryStatus: context.instanceEntryStatus,
+    entryReadyAt: context.instanceEntryReadyAt,
+    entryError: context.instanceEntryError,
+    closeTime: context.closeTime,
+    vmStatus: active ? { stageMessage: active.stageMessage, queue: active } : null,
+    error: error ?? confirmationError ?? readError ?? failure,
+    busy,
+    create: () => run('provisioning'),
+    extend: () => run('extending'),
+    destroy: () => run('stopping'),
+    refresh: async () => {
+      await refresh()
+      setConfirmation((value) => (value === 'unknown' ? null : value))
+    },
   }
 }

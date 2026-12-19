@@ -32,6 +32,8 @@ Obj/
 .vs/
 **/wwwroot/dist/
 **/wwwroot/index.html
+/src/GZCTF/wwwroot/static/
+/src/GZCTF/wwwroot/frontend-manifest.json
 
 # MSTest test Results
 [Tt]est[Rr]esult*/

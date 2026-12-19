@@ -1,0 +1,1001 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 628" role="img" aria-labelledby="title description" font-family="ui-monospace, monospace" color="#1b1b19">
+  <title id="title">七幅实验讲义与两幅赛事图版</title>
+  <desc id="description">依次描绘报文、文件头、密码置换、取证时间线、路由、观测拟合、时钟采样和两种赛事图。</desc>
+  <rect width="860" height="628" fill="#faf9f5"/>
+  <svg x="10" y="10" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-requests-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-requests-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-requests-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#bfd3ce">
+    </rect>
+    <rect width="400" height="250" fill="url(#plate-requests-dots)" opacity=".55">
+    </rect>
+    <g transform="rotate(-4 181 121)" stroke="#1b1b19" fill="none">
+    <g transform="translate(91 31)">
+    <rect x="3" y="5" width="168" height="93" rx="4" fill="#1b1b19" opacity=".12">
+    </rect>
+    <rect width="168" height="93" rx="4" fill="#e5dfd7" stroke-width="1.5">
+    </rect>
+    <path d="M0 17h168">
+    </path>
+    <circle cx="8" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="15" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="22" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    </g>
+    <text x="214" y="43" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">HTTP/1.1</text>
+    <g transform="translate(68 59)">
+    <rect x="3" y="5" width="168" height="93" rx="4" fill="#1b1b19" opacity=".12">
+    </rect>
+    <rect width="168" height="93" rx="4" fill="#f2ede0" stroke-width="1.5">
+    </rect>
+    <path d="M0 17h168">
+    </path>
+    <circle cx="8" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="15" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="22" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    </g>
+    <text x="175" y="72" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">200 OK</text>
+    <g transform="translate(45 88)">
+    <rect x="3" y="5" width="168" height="93" rx="4" fill="#1b1b19" opacity=".12">
+    </rect>
+    <rect width="168" height="93" rx="4" fill="#f2ede0" stroke-width="1.5">
+    </rect>
+    <path d="M0 17h168">
+    </path>
+    <circle cx="8" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="15" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    <circle cx="22" cy="8" r="1.6" fill="#1b1b19" stroke="none">
+    </circle>
+    </g>
+    <text x="87" y="100" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">REQUEST</text>
+    <text x="59" y="127" font-size="13" fill="currentColor" stroke="none">GET /notes</text>
+    <text x="59" y="145" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">Cookie: sid</text>
+    <path d="M59 157h86m-86 6h57" opacity=".45">
+    </path>
+    <path d="M45 187H211" stroke-width=".6">
+    </path>
+    </g>
+    <g stroke="#213e51" fill="none" stroke-width="1.6">
+    <path d="M198 134h41q10 0 10-10v-9q0-9 9-9h27m-7-5 8 5-8 5">
+    </path>
+    <path d="M328 142v28q0 12-12 12h-83m6-5-8 5 8 5" stroke-dasharray="3 2">
+    </path>
+    </g>
+    <g transform="translate(313 92) rotate(23)" stroke="#1b1b19" fill="#f2ede0">
+    <path d="M8 6h15v43l-6 7-8-6v-9l5-3-5-5 5-4-6-4z" fill="#d6bfa3" stroke-width="1.8">
+    </path>
+    <ellipse cx="14" cy="1" rx="17" ry="14" stroke-width="2">
+    </ellipse>
+    <circle cx="10" cy="-1" r="4" fill="#bfd3ce">
+    </circle>
+    <ellipse cx="-2" cy="-12" rx="14" ry="6" transform="rotate(34 -2 -12)" fill="none" stroke-width="2">
+    </ellipse>
+    </g>
+    <path d="M334 108l17 6v12h20" fill="none" stroke="#1b1b19" stroke-width=".8">
+    </path>
+    <text x="341" y="142" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">session</text>
+    <path d="M42 212h315" stroke="#213e51" stroke-width=".75">
+    </path>
+    <text x="44" y="229" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">client</text>
+    <text x="359" y="229" text-anchor="end" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">server</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#213e51">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-requests-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="10" y="198" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">请求与响应</text>
+  <svg x="295" y="10" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-bytes-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-bytes-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-bytes-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#1b1b19">
+    </rect>
+    <g transform="translate(46 48)">
+    <rect x="9" y="8" width="190" height="140" fill="#354344" stroke="#5b9a68">
+    </rect>
+    <rect width="190" height="140" fill="#1b1b19" stroke="#f2ede0" stroke-width="1.4">
+    </rect>
+    <path d="M0 27h190" stroke="#f2ede0">
+    </path>
+    <rect x="32" y="32" width="153" height="48" fill="#5b9a68" opacity=".42">
+    </rect>
+    <g color="#f2ede0">
+    <text x="9" y="18" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">offset</text>
+    <text x="179" y="18" text-anchor="end" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">hex / 4 B</text>
+    <g transform="translate(0 50)">
+    <text x="8" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">00</text>
+    <text x="46" font-size="13" fill="currentColor" stroke="none">89</text>
+    <text x="83" font-size="13" fill="currentColor" stroke="none">50</text>
+    <text x="120" font-size="13" fill="currentColor" stroke="none">4E</text>
+    <text x="157" font-size="13" fill="currentColor" stroke="none">47</text>
+    <path d="M31 6h153" stroke="#f2ede0" stroke-width=".55" opacity=".34">
+    </path>
+    </g>
+    <g transform="translate(0 74)">
+    <text x="8" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">04</text>
+    <text x="46" font-size="13" fill="currentColor" stroke="none">0D</text>
+    <text x="83" font-size="13" fill="currentColor" stroke="none">0A</text>
+    <text x="120" font-size="13" fill="currentColor" stroke="none">1A</text>
+    <text x="157" font-size="13" fill="currentColor" stroke="none">0A</text>
+    <path d="M31 6h153" stroke="#f2ede0" stroke-width=".55" opacity=".34">
+    </path>
+    </g>
+    <g transform="translate(0 98)">
+    <text x="8" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">08</text>
+    <text x="46" font-size="13" fill="currentColor" stroke="none">00</text>
+    <text x="83" font-size="13" fill="currentColor" stroke="none">00</text>
+    <text x="120" font-size="13" fill="currentColor" stroke="none">00</text>
+    <text x="157" font-size="13" fill="currentColor" stroke="none">0D</text>
+    <path d="M31 6h153" stroke="#f2ede0" stroke-width=".55" opacity=".34">
+    </path>
+    </g>
+    <g transform="translate(0 122)">
+    <text x="8" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">0C</text>
+    <text x="46" font-size="13" fill="currentColor" stroke="none">49</text>
+    <text x="83" font-size="13" fill="currentColor" stroke="none">48</text>
+    <text x="120" font-size="13" fill="currentColor" stroke="none">44</text>
+    <text x="157" font-size="13" fill="currentColor" stroke="none">52</text>
+    <path d="M31 6h153" stroke="#f2ede0" stroke-width=".55" opacity=".34">
+    </path>
+    </g>
+    </g>
+    </g>
+    <g transform="translate(279 49)" stroke="#f2ede0" fill="#1b1b19">
+    <g transform="translate(0 0)">
+    <path d="M0 12l19-12h64L63 12z" fill="#354344">
+    </path>
+    <path d="M0 12h63v15H0zM63 12L83 0v15L63 27z">
+    </path>
+    <text x="5" y="23" color="#f2ede0" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">caller</text>
+    </g>
+    <g transform="translate(0 31)">
+    <path d="M0 12l19-12h64L63 12z" fill="#354344">
+    </path>
+    <path d="M0 12h63v15H0zM63 12L83 0v15L63 27z">
+    </path>
+    <text x="5" y="23" color="#f2ede0" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">frame</text>
+    </g>
+    <g transform="translate(0 62)">
+    <path d="M0 12l19-12h64L63 12z" fill="#5b9a68">
+    </path>
+    <path d="M0 12h63v15H0zM63 12L83 0v15L63 27z">
+    </path>
+    <text x="5" y="23" color="#f2ede0" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">cursor</text>
+    </g>
+    </g>
+    <path d="M282 148C292 191 207 221 205 168m-4 6 4-8 4 8" fill="none" stroke="#5b9a68" stroke-width="2.4">
+    </path>
+    <rect x="47" y="207" width="24" height="12" fill="#5b9a68">
+    </rect>
+    <rect x="47" y="207" width="24" height="12" fill="url(#plate-bytes-hatch)">
+    </rect>
+    <g color="#f2ede0">
+    <text x="79" y="216" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">PNG · 8 B</text>
+    <text x="281" y="182" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">SP</text>
+    <text x="281" y="196" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">stack frame</text>
+    </g>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#5b9a68">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-bytes-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="295" y="198" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">二进制字节</text>
+  <svg x="580" y="10" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-residues-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-residues-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-residues-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#efd6b3">
+    </rect>
+    <rect x="21" y="11" width="369" height="227" fill="url(#plate-residues-dots)" opacity=".5">
+    </rect>
+    <g stroke="#1b1b19" fill="none">
+    <path d="M37 47h329M37 193h329" opacity=".36" stroke-width=".8">
+    </path>
+    <path d="M93 55h76v126H93z" fill="url(#plate-residues-hatch)" opacity=".66">
+    </path>
+    <path d="M88 50h76v126H88z" fill="#f2d479" stroke-width="1.4">
+    </path>
+    <path d="M96 58h60v110H96z" stroke-width=".65">
+    </path>
+    <path d="M61 74H88m76 0h32">
+    </path>
+    <path d="M61 105H88m76 0h32">
+    </path>
+    <path d="M61 136H88m76 0h32">
+    </path>
+    <path d="M61 167H88m76 0h32">
+    </path>
+    </g>
+    <g>
+    <g transform="translate(48 74)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(48 105)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(48 136)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(48 167)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    </g>
+    <text x="126" y="111" text-anchor="middle" font-size="38" fill="currentColor" stroke="none">S</text>
+    <text x="126" y="131" text-anchor="middle" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">S-BOX</text>
+    <g fill="none">
+    <path d="M197 136H212C246 136 278 74 308 74H323" stroke="#efd6b3" stroke-width="6.5">
+    </path>
+    <path d="M197 136H212C246 136 278 74 308 74H323" stroke="#213e51" stroke-width="2.8">
+    </path>
+    <circle cx="197" cy="136" r="3" fill="#f2ede0" stroke="#1b1b19">
+    </circle>
+    </g>
+    <g fill="none">
+    <path d="M197 167H212C246 167 278 105 308 105H323" stroke="#efd6b3" stroke-width="6.5">
+    </path>
+    <path d="M197 167H212C246 167 278 105 308 105H323" stroke="#1b1b19" stroke-width="1.1">
+    </path>
+    <circle cx="197" cy="167" r="3" fill="#f2ede0" stroke="#1b1b19">
+    </circle>
+    </g>
+    <g fill="none">
+    <path d="M197 105H212C246 105 278 136 308 136H323" stroke="#efd6b3" stroke-width="6.5">
+    </path>
+    <path d="M197 105H212C246 105 278 136 308 136H323" stroke="#1b1b19" stroke-width="1.1">
+    </path>
+    <circle cx="197" cy="105" r="3" fill="#f2ede0" stroke="#1b1b19">
+    </circle>
+    </g>
+    <g fill="none">
+    <path d="M197 74H212C246 74 278 167 308 167H323" stroke="#efd6b3" stroke-width="6.5">
+    </path>
+    <path d="M197 74H212C246 74 278 167 308 167H323" stroke="#213e51" stroke-width="2.8">
+    </path>
+    <circle cx="197" cy="74" r="3" fill="#f2ede0" stroke="#1b1b19">
+    </circle>
+    </g>
+    <g>
+    <g transform="translate(337 74)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(337 105)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(337 136)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(337 167)">
+    <rect x="-12" y="-10" width="24" height="20" rx="1" fill="#f2ede0" stroke="#1b1b19" stroke-width=".9">
+    </rect>
+    <text y="4" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    </g>
+    <g>
+    <text x="37" y="35">in · 0x6</text>
+    <text x="209" y="35">P-BOX</text>
+    <text x="365" y="35" text-anchor="end">out · 0x9</text>
+    </g>
+    <path d="M45 212h33m11 0h72m11 0h155m-4-3 5 3-5 3" stroke="#1b1b19" fill="none" stroke-width=".8">
+    </path>
+    <text x="89" y="229" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">S(6) = A</text>
+    <text x="208" y="229" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">P(1010) = 1001</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#f2d479">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-residues-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="580" y="198" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">分组密码与置换</text>
+  <svg x="10" y="218" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-timeline-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-timeline-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-timeline-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#6b9ac4">
+    </rect>
+    <rect x="30" width="225" height="250" fill="url(#plate-timeline-dots)">
+    </rect>
+    <path d="M44 192H242M44 187v10m40-8v6m40-8v8m40-6v6m40-8v8" fill="none" stroke="#1b1b19" stroke-width=".8">
+    </path>
+    <g transform="translate(0 -6)">
+    <g transform="translate(47 115)">
+    <path d="M0 22 30 0h123l-30 22z" fill="#bfd3ce" stroke="#213e51" stroke-width="1.3">
+    </path>
+    <path d="M0 22h123v17H0zM123 22l30-22v17l-30 22z" fill="#f2ede0" stroke="#213e51" stroke-width="1.1">
+    </path>
+    <path d="M0 22h123v17H0z" fill="url(#plate-timeline-hatch)" opacity=".18">
+    </path>
+    <path d="M40 19 62 3m19 16L103 3" stroke="#213e51" opacity=".5" stroke-width=".8">
+    </path>
+    <text x="7" y="34" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">Ethernet</text>
+    <text x="96" y="34" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">14 B</text>
+    </g>
+    <g transform="translate(57 84)">
+    <path d="M0 22 30 0h123l-30 22z" fill="#6b9ac4" stroke="#213e51" stroke-width="1.3">
+    </path>
+    <path d="M0 22h123v17H0zM123 22l30-22v17l-30 22z" fill="#f2ede0" stroke="#213e51" stroke-width="1.1">
+    </path>
+    <path d="M0 22h123v17H0z" fill="url(#plate-timeline-hatch)" opacity=".18">
+    </path>
+    <path d="M40 19 62 3m19 16L103 3" stroke="#213e51" opacity=".5" stroke-width=".8">
+    </path>
+    <text x="7" y="34" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">IPv4</text>
+    <text x="96" y="34" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">20 B</text>
+    </g>
+    <g transform="translate(67 53)">
+    <path d="M0 22 30 0h123l-30 22z" fill="#f2ede0" stroke="#213e51" stroke-width="1.3">
+    </path>
+    <path d="M0 22h123v17H0zM123 22l30-22v17l-30 22z" fill="#f2ede0" stroke="#213e51" stroke-width="1.1">
+    </path>
+    <path d="M0 22h123v17H0z" fill="url(#plate-timeline-hatch)" opacity=".18">
+    </path>
+    <path d="M40 19 62 3m19 16L103 3" stroke="#213e51" opacity=".5" stroke-width=".8">
+    </path>
+    <text x="7" y="34" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">UDP</text>
+    <text x="96" y="34" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">8 B</text>
+    </g>
+    </g>
+    <path d="M150 171h28l4-7 5 13 4-6h26l4-10 5 15 6-5h45" stroke="#1b1b19" fill="none" stroke-width="1.3">
+    </path>
+    <g transform="translate(288 113)">
+    <path d="M35 43l10-9 31 41-10 8z" fill="#d6bfa3" stroke="#213e51" stroke-width="2">
+    </path>
+    <path d="M45 44l25 31" fill="none" stroke="#213e51">
+    </path>
+    <circle r="57" fill="#f2ede0" stroke="#213e51" stroke-width="2">
+    </circle>
+    <circle r="51" fill="#354344" stroke="#213e51">
+    </circle>
+    <path d="M-47 0h94m-88-18h82m-80 36h79M0-46v92m-20-86v80m40-80v80" fill="none" stroke="#bfd3ce" stroke-width=".55" opacity=".5">
+    </path>
+    <path d="M-46 5h9l4-3 6 3h8l5-19 5 28 5-9h6l4-27 5 35 5-8h11l3-4 3 4h10" fill="none" stroke="#bfd3ce" stroke-width="2.3">
+    </path>
+    <text x="-22" y="33" color="#f2ede0" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">Δt · 2 ms</text>
+    </g>
+    <text x="44" y="215" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">UTC · 09:12:04.032</text>
+    <text x="44" y="229" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">capture / frame 128</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#354344">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-timeline-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="10" y="406" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">数据包时间线</text>
+  <svg x="295" y="218" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-topology-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-topology-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-topology-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#bfd3ce">
+    </rect>
+    <path d="M237 0H400V250H173Z" fill="#6b9ac4">
+    </path>
+    <path d="M237 0H400V250H173Z" fill="url(#plate-topology-grid)">
+    </path>
+    <path d="M40 31h120v162H40zM266 41h100v173H266z" fill="none" stroke="#213e51" stroke-dasharray="4 5" opacity=".65">
+    </path>
+    <g stroke="#213e51" fill="none">
+    <path d="M58 63l51 42-16-61m16 61-60 37m60-37-8 78m181-36 13-80m-13 80 67-56m-67 56 59 35m-59-35 4 55">
+    </path>
+    <path d="M59 63l50 42h34l56 42h83l59 35" stroke="#f2ede0" stroke-width="6">
+    </path>
+    <path d="M59 63l50 42h34l56 42h83l59 35" stroke-width="2.7">
+    </path>
+    <path d="M154 108l3 7-8-1m73 29 6 4-6 4" stroke-width="1.5">
+    </path>
+    </g>
+    <g transform="translate(58 63)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(93 44)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(49 142)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(101 183)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(295 67)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(349 91)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(341 182)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(286 202)" stroke="#213e51" stroke-width="1.2">
+    <rect x="-7" y="-6" width="14" height="10" rx="1" fill="#f2ede0">
+    </rect>
+    <path d="M0 4v3m-5 0H5">
+    </path>
+    </g>
+    <g transform="translate(111 105)" stroke="#213e51">
+    <path d="M-21-5l8-7h34l-7 7z" fill="#bfd3ce">
+    </path>
+    <path d="M-21-5h35v15h-35zM14-5l7-7V3l-7 7z" fill="#f2ede0" stroke-width="1.2">
+    </path>
+    <rect x="-17" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="-10" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="-3" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="4" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    </g>
+    <g transform="translate(279 147)" stroke="#213e51">
+    <path d="M-21-5l8-7h34l-7 7z" fill="#bfd3ce">
+    </path>
+    <path d="M-21-5h35v15h-35zM14-5l7-7V3l-7 7z" fill="#f2ede0" stroke-width="1.2">
+    </path>
+    <rect x="-17" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="-10" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="-3" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    <rect x="4" y="-1" width="4.4" height="3.5" fill="#213e51">
+    </rect>
+    </g>
+    <g transform="translate(201 147)" stroke="#213e51" fill="#f2ede0">
+    <circle r="14" stroke-width="1.6">
+    </circle>
+    <path d="M-8-6 7 6m-5 0h5V1m0-7L-8 6m0-5v5h5" fill="none">
+    </path>
+    </g>
+    <text x="42" y="21" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">subnet A</text>
+    <text x="307" y="32" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">subnet B</text>
+    <text x="42" y="218" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">192.0.2.0/24</text>
+    <text x="269" y="230" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">198.51.100.0/24</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#213e51">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-topology-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="295" y="406" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">子网与路由</text>
+  <svg x="580" y="218" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-circuit-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-circuit-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-circuit-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#f2ede0">
+    </rect>
+    <rect x="43" y="28" width="327" height="170" fill="url(#plate-circuit-grid)">
+    </rect>
+    <g fill="none" stroke="#213e51">
+    <path d="M55 24v173h313" stroke-width="1.75">
+    </path>
+    <path d="M58 197v8M68 197v3M78 197v3M88 197v3M98 197v3M108 197v8M118 197v3M128 197v3M138 197v3M148 197v3M158 197v8M168 197v3M178 197v3M188 197v3M198 197v3M208 197v8M218 197v3M228 197v3M238 197v3M248 197v3M258 197v8M268 197v3M278 197v3M288 197v3M298 197v3M308 197v8M318 197v3M328 197v3M338 197v3M348 197v3M358 197v8">
+    </path>
+    <path d="M50 47h9">
+    </path>
+    <path d="M50 77h9">
+    </path>
+    <path d="M50 107h9">
+    </path>
+    <path d="M50 137h9">
+    </path>
+    <path d="M50 167h9">
+    </path>
+    <path d="M206 197V116H55" stroke-dasharray="3 4" stroke-width=".8">
+    </path>
+    <path d="M61,165.0L65.9,164.9L70.8,164.8L75.7,164.6L80.6,164.4L85.5,164.2L90.4,163.8L95.30000000000001,163.4L100.2,162.8L105.1,162.1L110,161.3L114.9,160.4L119.80000000000001,159.3L124.7,158.0L129.60000000000002,156.6L134.5,155.0L139.4,153.3L144.3,151.3L149.2,149.3L154.10000000000002,147.0L159,144.7L163.9,142.1L168.8,139.5L173.7,136.7L178.60000000000002,133.8L183.5,130.8L188.4,127.8L193.3,124.6L198.20000000000002,121.5L203.10000000000002,118.2L208,115.0L212.9,111.8L217.8,108.5L222.70000000000002,105.4L227.60000000000002,102.2L232.5,99.2L237.4,96.2L242.3,93.3L247.20000000000002,90.5L252.10000000000002,87.9L257,85.3L261.9,83.0L266.8,80.7L271.70000000000005,78.7L276.6,76.7L281.5,75.0L286.4,73.4L291.3,72.0L296.20000000000005,70.7L301.1,69.6L306,68.7L310.9,67.9L315.8,67.2L320.70000000000005,66.6L325.6,66.2L330.5,65.8L335.40000000000003,65.6L340.3,65.4L345.20000000000005,65.2L350.1,65.1L355,65.0" stroke="#f2ede0" stroke-width="6">
+    </path>
+    <path d="M61,165.0L65.9,164.9L70.8,164.8L75.7,164.6L80.6,164.4L85.5,164.2L90.4,163.8L95.30000000000001,163.4L100.2,162.8L105.1,162.1L110,161.3L114.9,160.4L119.80000000000001,159.3L124.7,158.0L129.60000000000002,156.6L134.5,155.0L139.4,153.3L144.3,151.3L149.2,149.3L154.10000000000002,147.0L159,144.7L163.9,142.1L168.8,139.5L173.7,136.7L178.60000000000002,133.8L183.5,130.8L188.4,127.8L193.3,124.6L198.20000000000002,121.5L203.10000000000002,118.2L208,115.0L212.9,111.8L217.8,108.5L222.70000000000002,105.4L227.60000000000002,102.2L232.5,99.2L237.4,96.2L242.3,93.3L247.20000000000002,90.5L252.10000000000002,87.9L257,85.3L261.9,83.0L266.8,80.7L271.70000000000005,78.7L276.6,76.7L281.5,75.0L286.4,73.4L291.3,72.0L296.20000000000005,70.7L301.1,69.6L306,68.7L310.9,67.9L315.8,67.2L320.70000000000005,66.6L325.6,66.2L330.5,65.8L335.40000000000003,65.6L340.3,65.4L345.20000000000005,65.2L350.1,65.1L355,65.0" stroke-width="2.3">
+    </path>
+    </g>
+    <circle cx="66.44444444444444" cy="168.8895418600266" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="77.33333333333333" cy="150.5747465943295" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="88.22222222222223" cy="171.98337541180283" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="99.11111111111111" cy="158.94764166063277" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="110" cy="177.32371439009992" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="120.88888888888889" cy="149.99947231436195" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="131.77777777777777" cy="165.90054829999494" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="142.66666666666669" cy="132.99433851740534" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="153.55555555555554" cy="154.29176012172263" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="164.44444444444446" cy="135.84666270614048" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="175.33333333333331" cy="152.7529252564092" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="186.22222222222223" cy="135.13939511041434" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="197.11111111111111" cy="110.1629417648403" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="208" cy="123" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="218.8888888888889" cy="98.83705823515969" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="229.77777777777777" cy="97.86060488958566" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="240.66666666666669" cy="108.2470747435908" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="251.55555555555554" cy="78.15333729385954" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="262.44444444444446" cy="88.70823987827737" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="273.33333333333337" cy="62.00566148259466" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="284.22222222222223" cy="79.09945170000505" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="295.1111111111111" cy="74.00052768563803" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="306" cy="79.67628560990008" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="316.8888888888889" cy="58.05235833936723" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="327.77777777777777" cy="67.01662458819716" r="3.8" fill="#bf765a" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="338.6666666666667" cy="72.42525340567052" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <circle cx="349.55555555555554" cy="57.1104581399734" r="3" fill="#213e51" stroke="#f2ede0" stroke-width="1">
+    </circle>
+    <path d="M266 85l-16-33h-40" fill="none" stroke="#1b1b19" stroke-width=".7">
+    </path>
+    <text x="174" y="54" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">fit(x)</text>
+    <text x="44" y="15" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">y / count</text>
+    <text x="54" y="221" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">0</text>
+    <text x="201" y="221" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">15</text>
+    <text x="343" y="221" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">30</text>
+    <text x="364" y="236" text-anchor="end" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">t / min</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#213e51">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-circuit-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="580" y="406" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">观测与拟合</text>
+  <svg x="10" y="426" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-sampling-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-sampling-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-sampling-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <svg width="100%" height="100%" viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <rect width="400" height="250" fill="#e5dfd7">
+    </rect>
+    <rect x="29" y="29" width="355" height="128" fill="#bfd3ce">
+    </rect>
+    <rect x="29" y="29" width="355" height="128" fill="url(#plate-sampling-grid)">
+    </rect>
+    <path d="M29 104H384" stroke="#213e51" stroke-dasharray="4 4" stroke-width=".8">
+    </path>
+    <path d="M29 128h7V77h39V128h39V77h39V77h39V128h39V128h39V77h39V128h39H384" fill="none" stroke="#213e51" stroke-width="2.7">
+    </path>
+    <g transform="translate(54 0)">
+    <path d="M0 168V77" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="77" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#213e51" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#f2ede0" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(93 0)">
+    <path d="M0 168V128" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="128" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#f2ede0" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#213e51" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(132 0)">
+    <path d="M0 168V77" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="77" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#213e51" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#f2ede0" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(171 0)">
+    <path d="M0 168V77" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="77" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#213e51" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#f2ede0" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(210 0)">
+    <path d="M0 168V128" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="128" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#f2ede0" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#213e51" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(249 0)">
+    <path d="M0 168V128" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="128" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#f2ede0" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#213e51" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <g transform="translate(288 0)">
+    <path d="M0 168V77" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="77" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#213e51" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#f2ede0" font-size="13" fill="currentColor" stroke="none">1</text>
+    </g>
+    <g transform="translate(327 0)">
+    <path d="M0 168V128" stroke="#1b1b19" stroke-width=".85" stroke-dasharray="2 3">
+    </path>
+    <circle cy="128" r="3.6" fill="#bf765a" stroke="#1b1b19">
+    </circle>
+    <rect x="-13" y="173" width="26" height="27" fill="#f2ede0" stroke="#213e51">
+    </rect>
+    <text y="191" text-anchor="middle" color="#213e51" font-size="13" fill="currentColor" stroke="none">0</text>
+    </g>
+    <path d="M54 215v4h273v-4" fill="none" stroke="#1b1b19">
+    </path>
+    <text x="38" y="48" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">sample / clk</text>
+    <text x="174" y="234" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">0xB2</text>
+    </svg>
+    <g data-book-spine="">
+    <rect width="18" height="100%" fill="#bf765a">
+    </rect>
+    <rect width="18" height="100%" fill="url(#plate-sampling-hatch)" opacity=".26">
+    </rect>
+    <rect x="3" width="1" height="100%" fill="#f2ede0" opacity=".34">
+    </rect>
+    <rect x="14" width="1" height="100%" fill="#1b1b19" opacity=".45">
+    </rect>
+    <rect x="17" width="1" height="100%" fill="#1b1b19" opacity=".3">
+    </rect>
+    </g>
+    </svg>
+  <text x="10" y="614" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">信号采样</text>
+  <svg viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" x="295" y="426" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-bracket-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-bracket-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-bracket-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <rect width="400" height="320" fill="#213e51">
+    </rect>
+    <rect x="308" width="92" height="320" fill="#f2ede0">
+    </rect>
+    <rect x="308" width="92" height="320" fill="url(#plate-bracket-dots)">
+    </rect>
+    <g stroke="#1b1b19" fill="none">
+    <path d="M376 0V320">
+    </path>
+    <path d="M376 0h11M376 5h4M376 10h4M376 15h4M376 20h11M376 25h4M376 30h4M376 35h4M376 40h11M376 45h4M376 50h4M376 55h4M376 60h11M376 65h4M376 70h4M376 75h4M376 80h11M376 85h4M376 90h4M376 95h4M376 100h11M376 105h4M376 110h4M376 115h4M376 120h11M376 125h4M376 130h4M376 135h4M376 140h11M376 145h4M376 150h4M376 155h4M376 160h11M376 165h4M376 170h4M376 175h4M376 180h11M376 185h4M376 190h4M376 195h4M376 200h11M376 205h4M376 210h4M376 215h4M376 220h11M376 225h4M376 230h4M376 235h4M376 240h11M376 245h4M376 250h4M376 255h4M376 260h11M376 265h4M376 270h4M376 275h4M376 280h11M376 285h4M376 290h4M376 295h4M376 300h11M376 305h4M376 310h4M376 315h4" stroke-width=".8">
+    </path>
+    </g>
+    <g stroke="#f2ede0" fill="none">
+    <path d="M75 0V320" opacity=".32" stroke-width=".75" stroke-dasharray="3 4">
+    </path>
+    <path d="M171 0V320" opacity=".32" stroke-width=".75" stroke-dasharray="3 4">
+    </path>
+    <path d="M249 0V320" opacity=".32" stroke-width=".75" stroke-dasharray="3 4">
+    </path>
+    <path d="M-10 21H75v40H-10M75 41H171" stroke-width="1.3">
+    </path>
+    <path d="M-10 101H75v40H-10M75 121H171" stroke-width="1.3">
+    </path>
+    <path d="M-10 181H75v40H-10M75 201H171" stroke-width="1.3">
+    </path>
+    <path d="M-10 261H75v40H-10M75 281H171" stroke-width="1.3">
+    </path>
+    <path d="M171 41v80m0 80v80M171 81H249V241H171" stroke-width="1.6">
+    </path>
+    <path d="M249 161H346" stroke-width="1.6">
+    </path>
+    </g>
+    <path d="M-10 301H75V281H171V241H249V161H346" fill="none" stroke="#f2d479" stroke-width="4" stroke-linejoin="round">
+    </path>
+    <path d="M308 161H406" stroke="#1b1b19" stroke-width="2">
+    </path>
+    <circle cx="75" cy="41" r="3.1" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="75" cy="121" r="3.1" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="75" cy="201" r="3.1" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="75" cy="281" r="3.1" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="171" cy="81" r="4.2" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="171" cy="241" r="4.2" stroke="#f2ede0" fill="#213e51">
+    </circle>
+    <circle cx="249" cy="161" r="5.6" stroke="#f2d479" stroke-width="1.8" fill="#213e51">
+    </circle>
+    <g transform="translate(345 161)" stroke="#1b1b19" fill="#f2ede0">
+    <circle r="12">
+    </circle>
+    <circle r="8" fill="url(#plate-bracket-hatch)">
+    </circle>
+    <circle r="3" fill="#1b1b19">
+    </circle>
+    </g>
+    <g color="#f2ede0">
+    <text x="85" y="21" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">R1</text>
+    <text x="180" y="61" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">R2</text>
+    </g>
+    <text x="331" y="188" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">final</text>
+    </svg>
+  <text x="295" y="614" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">赛程对阵</text>
+  <svg viewBox="0 0 400 320" preserveAspectRatio="xMidYMid slice" x="580" y="426" width="270" height="168.75">
+    <defs>
+    <pattern id="plate-scorecurve-dots" patternUnits="userSpaceOnUse" width="6" height="6">
+    <circle cx="1.5" cy="1.5" r="0.55" fill="#1b1b19" opacity=".38">
+    </circle>
+    </pattern>
+    <pattern id="plate-scorecurve-grid" patternUnits="userSpaceOnUse" width="20" height="20" fill="none" stroke="#1b1b19">
+    <path d="M0 5H20M0 10H20M0 15H20M5 0V20M10 0V20M15 0V20" stroke-width=".38" opacity=".21">
+    </path>
+    <path d="M20 0H0V20" stroke-width=".85" opacity=".36">
+    </path>
+    </pattern>
+    <pattern id="plate-scorecurve-hatch" patternUnits="userSpaceOnUse" patternTransform="rotate(32)" width="4" height="4">
+    <path d="M0 0V4" stroke="#1b1b19" stroke-width=".85">
+    </path>
+    </pattern>
+    </defs>
+    <rect width="400" height="320" fill="#efd6b3">
+    </rect>
+    <rect width="145" height="320" fill="#bf765a">
+    </rect>
+    <rect x="145" width="255" height="320" fill="url(#plate-scorecurve-grid)">
+    </rect>
+    <g fill="none" stroke="#1b1b19" opacity=".57" stroke-width=".8">
+    <path d="M0 64H400M0 140H400M0 216H400M0 291H400" stroke-dasharray="7 4">
+    </path>
+    <path d="M32 0V320M125 0V320M223 0V320M324 0V320" stroke-dasharray="2 4">
+    </path>
+    </g>
+    <path d="M-8 294H32V270H70V245H125V211H181V154H223V130H270V84H324V59H367V30H409V320H-8Z" fill="url(#plate-scorecurve-hatch)" opacity=".25">
+    </path>
+    <path d="M-8 303H77V289H171V264H238V218H337V194H407" fill="none" stroke="#1b1b19" stroke-width="1.15">
+    </path>
+    <path d="M-8 299H55V285H99V252H160V215H204V184H262V150H307V123H358V103H413" fill="none" stroke="#f2ede0" stroke-width="5">
+    </path>
+    <path d="M-8 299H55V285H99V252H160V215H204V184H262V150H307V123H358V103H413" fill="none" stroke="#1b1b19" stroke-width="1.2">
+    </path>
+    <path d="M-8 294H32V270H70V245H125V211H181V154H223V130H270V84H324V59H367V30H409" fill="none" stroke="#213e51" stroke-width="4">
+    </path>
+    <circle cx="32" cy="270" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="70" cy="245" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="125" cy="211" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="181" cy="154" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="223" cy="130" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="270" cy="84" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="324" cy="59" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <circle cx="367" cy="30" r="3" stroke="#213e51" stroke-width="1.25" fill="#f2ede0">
+    </circle>
+    <g transform="translate(15 21)">
+    <text font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">pts</text>
+    <path d="M0 7H37" stroke="#1b1b19">
+    </path>
+    <text y="38" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">300</text>
+    <text y="114" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">200</text>
+    <text y="190" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">100</text>
+    </g>
+    <text x="185" y="145" font-size="7" fill="currentColor" stroke="none" letter-spacing=".035em">Δ 75</text>
+    <text x="363" y="306" font-size="9" fill="currentColor" stroke="none" letter-spacing=".035em">6 h</text>
+    </svg>
+  <text x="580" y="614" font-family="system-ui,sans-serif" font-size="12" fill="#3d3d3a">累计曲线</text>
+</svg>

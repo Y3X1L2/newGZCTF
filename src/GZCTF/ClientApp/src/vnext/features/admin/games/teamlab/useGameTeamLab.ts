@@ -46,8 +46,14 @@ export function useGameTeamLab(gameId: number) {
     assets: assets.data ?? [],
     assetsError: assets.error,
     assetsLoading: Boolean(topologyId) && !assets.data && !assets.error,
-    isLoading: (!state.data && !state.error) || (!releases.data && !releases.error),
-    isRefreshing: state.isValidating || releases.isValidating || assets.isValidating,
+    releasesLoading: releases.isLoading,
+    isLoading: state.isLoading,
+    refresh: () => Promise.allSettled([
+      state.mutate(), releases.mutate(),
+      ...(topologyId ? [assets.mutate()] : []),
+      ...(state.data?.rollout ? [targets.mutate()] : []),
+    ]),
+    isRefreshing: state.isValidating || releases.isValidating || assets.isValidating || targets.isValidating,
     mutateState: state.mutate,
     targets: {
       page: targets.data,

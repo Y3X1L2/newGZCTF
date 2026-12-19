@@ -1,0 +1,189 @@
+[
+  {
+    "id": 1,
+    "title": "方格纸上的三组数",
+    "category": "Misc",
+    "difficulty": "Baby",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "进制转换",
+      "数位分组"
+    ],
+    "acceptedCount": 221,
+    "submissionCount": 234,
+    "content": "把二进制数 1101 0110 1001 按四位一组转为十六进制。提交格式：yinyu{<答案>}。"
+  },
+  {
+    "id": 2,
+    "title": "路由明信片",
+    "category": "Web",
+    "difficulty": "Trivial",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "查询参数",
+      "网址解析"
+    ],
+    "acceptedCount": 186,
+    "submissionCount": 204,
+    "solved": true,
+    "userSubmissionCount": 1,
+    "content": "从地址 `https://example.invalid/notebook?color=ink&sheet=3` 读取 color 的值。提交格式：yinyu{<答案>}。"
+  },
+  {
+    "id": 3,
+    "title": "纸上的移位",
+    "category": "Crypto",
+    "difficulty": "Easy",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "移位密码",
+      "字母表"
+    ],
+    "acceptedCount": 134,
+    "submissionCount": 183,
+    "content": "笔记写着 SDSHU。把字母各向前移三位，提交格式：yinyu{<答案>}。"
+  },
+  {
+    "id": 4,
+    "title": "像素档案",
+    "category": "Forensics",
+    "difficulty": "Normal",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "文件签名",
+      "格式识别"
+    ],
+    "acceptedCount": 104,
+    "submissionCount": 167,
+    "solved": true,
+    "userSubmissionCount": 2,
+    "content": "文件头是 89 50 4E 47 0D 0A 1A 0A。识别格式并提交 yinyu{<答案>}。"
+  },
+  {
+    "id": 5,
+    "title": "倒着读的展签",
+    "category": "Reverse",
+    "difficulty": "Medium",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "字符串",
+      "逆序还原"
+    ],
+    "acceptedCount": 76,
+    "submissionCount": 142,
+    "content": "一张示例展签将每段字符倒序存储：nets、lic。逐段复原后保持原始段序拼接。提交格式：yinyu{<答案>}。"
+  },
+  {
+    "id": 6,
+    "title": "便携记录器的字节序",
+    "category": "Hardware",
+    "difficulty": "Hard",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "字节序",
+      "整数表示"
+    ],
+    "acceptedCount": 39,
+    "submissionCount": 109,
+    "userSubmissionCount": 1,
+    "content": "记录器的四字节无符号整数以小端顺序写成 78 56 34 12。按高位到低位写出八个十六进制字符，格式 yinyu{<答案>}。"
+  },
+  {
+    "id": 7,
+    "title": "图书索引的最短路径",
+    "category": "PPC",
+    "difficulty": "Expert",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "图搜索",
+      "最短路径"
+    ],
+    "acceptedCount": 15,
+    "submissionCount": 91,
+    "content": "无向图边的权重：A–B 7，A–C 2，B–C 2，B–D 2，C–D 8，C–E 1，D–E 6。求 A 到 D 的最短路径长度，格式 yinyu{<答案>}。"
+  },
+  {
+    "id": 8,
+    "title": "一位抄写误差",
+    "category": "Crypto",
+    "difficulty": "Insane",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "纠错码",
+      "奇偶校验"
+    ],
+    "acceptedCount": 5,
+    "submissionCount": 83,
+    "content": "七位 Hamming(7,4) 偶校验，位序从左到右，校验位在 1、2、4，收到 1100011。若至多一位出错，纠正后按 3、5、6、7 提取数据。提交格式 yinyu{<答案>}。"
+  },
+  {
+    "id": 10,
+    "title": "纸带的采样率",
+    "category": "Misc",
+    "difficulty": "Baby",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "采样间隔",
+      "时间序列",
+      "training:1"
+    ],
+    "attachment": "sample-trace-4ms.csv",
+    "acceptedCount": 65,
+    "submissionCount": 80,
+    "content": "下载采样记录原表，利用相邻时间戳计算每秒采样次数。提交十进制整数，不填单位。可抽查末尾两行，验证时间步长是否一致。"
+  },
+  {
+    "id": 11,
+    "title": "屏幕上的刻度尺",
+    "category": "Mobile",
+    "difficulty": "Easy",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "像素密度",
+      "单位换算"
+    ],
+    "acceptedCount": 88,
+    "submissionCount": 108,
+    "content": "设计稿中的标尺长 48 个逻辑像素，终端按每个逻辑像素对应 2.5 个物理像素绘制。导出的截图没有缩放。求标尺在截图中的像素长度，提交十进制整数。"
+  },
+  {
+    "id": 12,
+    "title": "标注员的复核表",
+    "category": "AI",
+    "difficulty": "Hard",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "混淆矩阵",
+      "分类评估"
+    ],
+    "acceptedCount": 32,
+    "submissionCount": 88,
+    "content": "一次二分类实验记录了 36 个真阳性、4 个假阳性、14 个假阴性。按 F1 = 2 × 真阳性 / (2 × 真阳性 + 假阳性 + 假阴性) 计算并提交整数百分数，不写百分号。"
+  },
+  {
+    "id": 13,
+    "title": "跨时区的三张回执",
+    "category": "IR",
+    "difficulty": "Normal",
+    "type": "StaticAttachment",
+    "credit": false,
+    "tags": [
+      "日志排序",
+      "时区换算"
+    ],
+    "acceptedCount": 0,
+    "submissionCount": 0,
+    "content": "在同一天的模拟值班日志里，回执 A 是 17:04（UTC+8），B 是 08:57（UTC），C 是 10:02（UTC+1）。把时刻换算到同一时区，按从早到晚提交三个回执字母。"
+  }
+]

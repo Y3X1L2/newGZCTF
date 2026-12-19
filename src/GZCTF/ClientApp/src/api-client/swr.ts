@@ -1,7 +1,7 @@
 import type { Cache, SWRConfiguration } from 'swr'
 import { fetcher } from '../generated/Api'
 
-const responseStatus = (error: unknown) => {
+export const responseStatus = (error: unknown) => {
   if (!error || typeof error !== 'object') return undefined
 
   const response = Reflect.get(error, 'response')

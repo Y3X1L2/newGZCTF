@@ -1,46 +1,227 @@
-:root {
+/*
+ * YINYU Anthropic 学术 · 博物 · 工程风格语义 Token。
+ * 90% 画面由暖白羊皮纸与深炭墨色构成；赤陶橙负责信号点睛，橄榄绿（官方 #788c5d 一系）收口为语义成功态，
+ * 信息与焦点使用官方 #6a9bcc 一系；文字用色在官方值基础上加深或提亮，保证 4.5:1 对比度。
+ * [data-yn-band] 是反相色带：日间主题下为深炭，夜间主题下为暖白。
+ */
+:root,
+:root[data-yinyu-theme='dark'] [data-yn-band] {
   color-scheme: light;
-  --yn-color-canvas: #f3f6f5;
-  --yn-color-canvas-raised: #edf2ef;
+  --yn-color-canvas: #faf9f5;
+  --yn-color-canvas-raised: #f0eee6;
   --yn-color-surface: #ffffff;
-  --yn-color-surface-muted: #f7f9f8;
-  --yn-color-surface-strong: #17201c;
-  --yn-color-border: #d8e0dc;
-  --yn-color-border-strong: #b7c5be;
-  --yn-color-text: #17201c;
-  --yn-color-text-secondary: #3e4e46;
-  --yn-color-muted: #6b7b73;
-  --yn-color-brand: #15996a;
-  --yn-color-brand-strong: #0d7650;
-  --yn-color-brand-soft: #dff4eb;
-  --yn-color-info: #2e67d1;
-  --yn-color-info-soft: #e4ecfb;
-  --yn-color-warning: #c9683d;
-  --yn-color-warning-soft: #fce9df;
-  --yn-color-danger: #c74444;
-  --yn-color-danger-soft: #f9e5e5;
-  --yn-color-control-strong: #17201c;
-  --yn-color-control-strong-hover: #26332d;
-  --yn-color-control-strong-text: #ffffff;
-  --yn-color-nav-active: #17201c;
-  --yn-color-nav-active-text: #ffffff;
-  --yn-color-header: rgba(250, 252, 251, 0.94);
-  --yn-color-grid: rgba(53, 85, 68, 0.045);
-  --yn-color-game-ongoing: #173a2c;
-  --yn-color-game-upcoming: #294d91;
-  --yn-color-game-ended: #3e4b45;
-  --yn-color-game-visual-text: #edf7f2;
-  --yn-shadow-surface: 0 14px 36px rgba(24, 43, 34, 0.08);
-  --yn-shadow-overlay: 0 24px 64px rgba(14, 24, 19, 0.16);
-  --yn-shadow-focus: 0 0 0 3px rgba(21, 153, 106, 0.2);
-  --yn-font-sans: Lexend, 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
-  --yn-font-mono: 'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace;
-  --yn-font-xs: 11px;
-  --yn-font-sm: 12px;
-  --yn-font-md: 13px;
-  --yn-font-lg: 16px;
-  --yn-font-xl: 21px;
-  --yn-font-2xl: 30px;
+  --yn-color-surface-muted: #f5f4ed;
+  --yn-color-surface-stone: #e8e6dc;
+  --yn-color-surface-strong: #141413;
+  --yn-color-border: #dedcd1;
+  --yn-color-border-strong: #c2c0b6;
+  --yn-color-text: #141413;
+  --yn-color-text-secondary: #3d3d3a;
+  --yn-color-muted: #5e5d59;
+  --yn-color-dim: #87867f;
+  --yn-color-brand: #5c6e44;
+  --yn-color-brand-strong: #47572f;
+  --yn-color-brand-soft: #e9ecdf;
+  --yn-color-info: #3f6e9e;
+  --yn-color-info-soft: #e6eef6;
+  --yn-color-warning: #8a5600;
+  --yn-color-warning-soft: #f5e8d0;
+  --yn-color-seal: #b52b24;
+  --yn-scroll-thumb: color-mix(in srgb, var(--yn-color-muted) 58%, transparent);
+  --yn-color-danger: #b3402a;
+  --yn-color-danger-soft: #f6e0da;
+  --yn-color-signal: #d97757;
+  --yn-color-signal-hover: #c6613f;
+  --yn-color-signal-soft: #f9ebe5;
+  --yn-color-focus: #3f6e9e;
+  --yn-color-ink: #141413;
+  --yn-track-sage: #5c6e44;
+  --yn-track-amber: #94661f;
+  --yn-track-clay: #c05d3b;
+  --yn-track-violet: #67618e;
+  --yn-track-sky: #3f6e9e;
+  --yn-track-oat: #78664e;
+  --yn-color-on-ink: #faf9f5;
+  --yn-color-hatch: rgba(20, 20, 19, 0.45);
+  --yn-color-control-strong: #141413;
+  --yn-color-control-strong-hover: #30302e;
+  --yn-color-control-strong-text: #faf9f5;
+  --yn-color-nav-active: #141413;
+  --yn-color-nav-active-text: #faf9f5;
+  --yn-color-header: rgba(250, 249, 245, 0.92);
+  --yn-color-grid: rgba(20, 20, 19, 0.045);
+  --yn-color-game-ongoing: #5f7148;
+  --yn-color-game-upcoming: #3f6e9e;
+  --yn-color-game-ended: #3d3d3a;
+  --yn-color-game-visual-text: #efe8d8;
+  --yn-shadow-surface: 0 1px 0 rgba(20, 20, 19, 0.04);
+  --yn-shadow-overlay: 0 24px 64px rgba(20, 20, 19, 0.16);
+  --yn-shadow-focus: 0 0 0 3px rgba(63, 110, 158, 0.2);
+  --yn-art-frame-bg: #f0eee6;
+  --yn-art-schematic-paper: #f2ede0;
+  --yn-art-frame-border: #dedcd1;
+  --yn-art-map-paper: color-mix(in srgb, var(--yn-art-paper) 70%, var(--yn-art-kraft));
+  --yn-art-map-cover: color-mix(in srgb, var(--yn-art-kraft) 78%, #6e573e);
+  --yn-art-map-edge: #9d8463;
+  --yn-art-map-chart: #c9cbb0;
+  --yn-art-map-slip: #aab8c1;
+  --yn-art-map-ink: #3d382e;
+  --yn-art-map-blue: #435d78;
+  --yn-art-map-flag: #a55235;
+  /* 小组件手绘图标（shared/art/spot.tsx）：低饱和图块、浅色不规则徽章、墨线图标与一处同色系点缀。 */
+  --yn-spot-ink: #141413;
+  --yn-spot-peach: #ebc9b7;
+  --yn-spot-peach-badge: #f9ebe5;
+  --yn-spot-peach-accent: #d97757;
+  --yn-spot-lavender: #cbcadb;
+  --yn-spot-lavender-badge: #eeeef4;
+  --yn-spot-lavender-accent: #6a9bcc;
+  --yn-spot-sage: #bcd1ca;
+  --yn-spot-sage-badge: #e9f0ee;
+  --yn-spot-sage-accent: #788c5d;
+  --yn-spot-sky: #c9d8e3;
+  --yn-spot-sky-badge: #edf2f6;
+  --yn-spot-sky-accent: #d97757;
+  --yn-spot-sand: #e2ddcd;
+  --yn-spot-sand-badge: #f5f2ea;
+  --yn-spot-sand-accent: #d97757;
+}
+
+:root[data-yinyu-theme='dark'],
+:root:not([data-yinyu-theme='dark']) [data-yn-band] {
+  color-scheme: dark;
+  --yn-color-canvas: #141413;
+  --yn-color-canvas-raised: #1a1918;
+  --yn-color-surface: #1f1e1d;
+  --yn-color-surface-muted: #262624;
+  --yn-color-surface-stone: #30302e;
+  --yn-color-surface-strong: #faf9f5;
+  --yn-color-border: #30302e;
+  --yn-color-border-strong: #4d4c48;
+  --yn-color-text: #faf9f5;
+  --yn-color-text-secondary: #c2c0b6;
+  --yn-color-muted: #9c9a92;
+  --yn-color-dim: #73726c;
+  --yn-color-brand: #a3b585;
+  --yn-color-brand-strong: #bfcca6;
+  --yn-color-brand-soft: #262b1d;
+  --yn-color-info: #8db6dd;
+  --yn-color-info-soft: #1e2a36;
+  --yn-color-warning: #f0b44c;
+  --yn-color-warning-soft: #3d2e14;
+  --yn-color-seal: #ff8679;
+  --yn-scroll-thumb: color-mix(in srgb, var(--yn-color-muted) 58%, transparent);
+  --yn-color-danger: #f2937a;
+  --yn-color-danger-soft: #45231b;
+  --yn-color-signal: #e08668;
+  --yn-color-signal-hover: #eba086;
+  --yn-color-signal-soft: #3d2720;
+  --yn-color-focus: #8db6dd;
+  --yn-color-ink: #faf9f5;
+  --yn-track-sage: #a3b585;
+  --yn-track-amber: #dfb46b;
+  --yn-track-clay: #e48a6b;
+  --yn-track-violet: #b4afd6;
+  --yn-track-sky: #8db6dd;
+  --yn-track-oat: #c4b399;
+  --yn-color-on-ink: #141413;
+  --yn-color-hatch: rgba(250, 249, 245, 0.5);
+  --yn-color-control-strong: #faf9f5;
+  --yn-color-control-strong-hover: #dedcd1;
+  --yn-color-control-strong-text: #141413;
+  --yn-color-nav-active: #faf9f5;
+  --yn-color-nav-active-text: #141413;
+  --yn-color-header: rgba(20, 20, 19, 0.92);
+  --yn-color-grid: rgba(255, 255, 255, 0.035);
+  --yn-color-game-ongoing: #5f7148;
+  --yn-color-game-upcoming: #3f6e9e;
+  --yn-color-game-ended: #2e2d2a;
+  --yn-color-game-visual-text: #efe8d8;
+  --yn-shadow-surface: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --yn-shadow-overlay: 0 28px 72px rgba(0, 0, 0, 0.42);
+  --yn-shadow-focus: 0 0 0 3px rgba(141, 182, 221, 0.24);
+  --yn-art-frame-bg: #1f1e1d;
+  --yn-art-schematic-paper: #e8e3d8;
+  --yn-art-frame-border: #30302e;
+  --yn-art-map-paper: #3d3529;
+  --yn-art-map-cover: #29231d;
+  --yn-art-map-edge: #8d795e;
+  --yn-art-map-chart: #383d30;
+  --yn-art-map-slip: #354555;
+  --yn-art-map-ink: #dcd4bf;
+  --yn-art-map-blue: #9bb9ce;
+  --yn-art-map-flag: #e08a68;
+  --yn-spot-ink: #141413;
+  --yn-spot-peach: #5a4036;
+  --yn-spot-peach-badge: #e6d6ce;
+  --yn-spot-peach-accent: #d97757;
+  --yn-spot-lavender: #3f3d55;
+  --yn-spot-lavender-badge: #dcdbe7;
+  --yn-spot-lavender-accent: #6a9bcc;
+  --yn-spot-sage: #2f4740;
+  --yn-spot-sage-badge: #d6e2de;
+  --yn-spot-sage-accent: #788c5d;
+  --yn-spot-sky: #34414c;
+  --yn-spot-sky-badge: #d9e1e8;
+  --yn-spot-sky-accent: #d97757;
+  --yn-spot-sand: #3d3a33;
+  --yn-spot-sand-badge: #e2ded5;
+  --yn-spot-sand-accent: #d97757;
+}
+
+[data-yn-band] {
+  background: var(--yn-color-canvas);
+  color: var(--yn-color-text);
+}
+
+:root {
+  /* 现有保留 SVG 图版使用的固定印刷色，维持原貌不破坏。 */
+  --yn-art-ink: #1b1b19;
+  --yn-art-paper: #efe8d8;
+  --yn-art-kraft: #d9c29c;
+  --yn-art-blue: #7fa4e2;
+  --yn-art-green: #2f8a5b;
+  --yn-art-pink: #eba7b7;
+  --yn-art-ochre: #e4ae45;
+  --yn-art-red: #d3472c;
+  --yn-art-term-green: #8fd6a6;
+  --yn-art-term-red: #f2937a;
+  /* 课程和赛事图版的固定套印色，夜间仅轻压最亮纸色。 */
+  --yn-art-plate-amber: #f2d479;
+  --yn-art-plate-forest: #5b9a68;
+  --yn-art-plate-stone: #e5dfd7;
+  --yn-art-plate-kraft: #d6bfa3;
+  --yn-art-plate-blue: #6b9ac4;
+  --yn-art-plate-mint: #bfd3ce;
+  --yn-art-plate-slate: #354344;
+  --yn-ticket-bars: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px, currentColor 4px 5px,
+    transparent 5px 6px, currentColor 6px 9px, transparent 9px 12px, currentColor 12px 13px, transparent 13px 15px);
+  --yn-art-plate-prussian: #213e51;
+  --yn-art-plate-clay: #bf765a;
+  --yn-art-plate-apricot: #efd6b3;
+  /* Anthropic 矿物辅色板 */
+  --yn-mineral-oat: #e3dacc;
+  --yn-mineral-clay: #d97757;
+  --yn-mineral-olive: #788c5d;
+  --yn-mineral-cactus: #bcd1ca;
+  --yn-mineral-sky: #6a9bcc;
+  --yn-mineral-heather: #cbcadb;
+  --yn-mineral-fig: #c46686;
+  /* 三层排版字体栈：Plus Jakarta Sans / Newsreader + Noto Serif SC / JetBrains Mono */
+  --yn-font-sans: 'Plus Jakarta Sans Variable', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --yn-font-serif: 'Newsreader Variable', 'Noto Serif SC', Georgia, 'Source Han Serif SC', 'Noto Serif CJK SC',
+    'Songti SC', 'STSong', 'Microsoft YaHei UI', serif;
+  --yn-font-display: var(--yn-font-sans);
+  --yn-font-hand: var(--yn-font-serif);
+  --yn-font-mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  --yn-field-height: 44px;
+  --yn-font-xs: 12px;
+  --yn-font-sm: 13px;
+  --yn-font-md: 14px;
+  --yn-font-reading: 16.5px;
+  --yn-font-lg: 18px;
+  --yn-font-xl: 22px;
+  --yn-font-2xl: 32px;
   --yn-space-1: 4px;
   --yn-space-2: 8px;
   --yn-space-3: 12px;
@@ -49,63 +230,26 @@
   --yn-space-6: 24px;
   --yn-space-7: 32px;
   --yn-space-8: 40px;
-  --yn-radius-sm: 4px;
-  --yn-radius-md: 6px;
-  --yn-radius-lg: 8px;
+  --yn-space-9: 56px;
+  --yn-radius-sm: 6px;
+  --yn-radius-md: 10px;
+  --yn-radius-lg: 14px;
+  --yn-radius-pill: 999px;
   --yn-motion-fast: 160ms;
   --yn-motion-normal: 240ms;
   --yn-motion-drawer: 360ms;
   --yn-motion-expressive: 420ms;
   --yn-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --yn-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --yn-rail-width: 72px;
-  --yn-context-height: 64px;
-  --yn-page-max-width: 1520px;
-  --yn-page-gutter: clamp(24px, 3vw, 48px);
+  --yn-rail-width: 0px;
+  --yn-context-height: 72px;
+  --yn-page-max-width: 1440px;
+  --yn-page-gutter: clamp(16px, 4vw, 64px);
   letter-spacing: 0;
 }
 
-:root[data-yinyu-theme='dark'] {
-  color-scheme: dark;
-  --yn-color-canvas: #080a09;
-  --yn-color-canvas-raised: #0f1210;
-  --yn-color-surface: #151816;
-  --yn-color-surface-muted: #1b1f1c;
-  --yn-color-surface-strong: #f0f3f1;
-  --yn-color-border: #2a2f2c;
-  --yn-color-border-strong: #454c48;
-  --yn-color-text: #f0f3f1;
-  --yn-color-text-secondary: #c7ceca;
-  --yn-color-muted: #929a96;
-  --yn-color-brand: #59e6b0;
-  --yn-color-brand-strong: #82f0c7;
-  --yn-color-brand-soft: #123528;
-  --yn-color-info: #7ba3f5;
-  --yn-color-info-soft: #1d3155;
-  --yn-color-warning: #f19569;
-  --yn-color-warning-soft: #4a2b20;
-  --yn-color-danger: #ff8585;
-  --yn-color-danger-soft: #4d2525;
-  --yn-color-control-strong: #23875f;
-  --yn-color-control-strong-hover: #2da675;
-  --yn-color-control-strong-text: #f4fff9;
-  --yn-color-nav-active: #17241f;
-  --yn-color-nav-active-text: #68e8b7;
-  --yn-color-header: rgba(8, 10, 9, 0.94);
-  --yn-color-grid: rgba(255, 255, 255, 0.035);
-  --yn-color-game-ongoing: #245a43;
-  --yn-color-game-upcoming: #294d91;
-  --yn-color-game-ended: #2b302d;
-  --yn-color-game-visual-text: #edf7f2;
-  --yn-shadow-surface: 0 18px 48px rgba(0, 0, 0, 0.24);
-  --yn-shadow-overlay: 0 28px 72px rgba(0, 0, 0, 0.42);
-  --yn-shadow-focus: 0 0 0 3px rgba(89, 230, 176, 0.24);
-}
-
-@media (max-width: 820px) {
+@media (max-width: 1000px) {
   :root {
-    --yn-rail-width: 0px;
-    --yn-context-height: 56px;
-    --yn-page-gutter: 18px;
+    --yn-context-height: 112px;
   }
 }
