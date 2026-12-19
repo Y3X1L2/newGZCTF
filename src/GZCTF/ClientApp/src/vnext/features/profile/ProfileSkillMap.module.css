@@ -1,0 +1,71 @@
+.skillLayout {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.75fr) minmax(0, 1.25fr);
+  gap: var(--yn-space-5);
+  align-items: center;
+}
+
+.radarWrap {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+}
+
+.dimension {
+  display: grid;
+  gap: 2px;
+  color: var(--yn-color-text);
+  text-align: start;
+}
+
+.sample {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-xs);
+}
+
+.progress {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .skillLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radarWrap {
+    display: none;
+  }
+
+  .progress {
+    display: block;
+    width: 100%;
+    height: 4px;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--yn-radius-pill);
+    appearance: none;
+    background: var(--yn-color-surface-stone);
+    color: var(--yn-color-text);
+  }
+
+  .progress::-webkit-progress-bar {
+    border-radius: inherit;
+    background: var(--yn-color-surface-stone);
+  }
+
+  .progress::-webkit-progress-value {
+    border-radius: inherit;
+    background: var(--yn-color-text);
+  }
+
+  .progress::-moz-progress-bar {
+    border-radius: inherit;
+    background: var(--yn-color-text);
+  }
+
+  @media (forced-colors: active) {
+    .progress {
+      appearance: auto;
+    }
+  }
+}

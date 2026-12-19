@@ -1,0 +1,15 @@
+.stamp {
+  --yn-line-tile-icon-height: 26px;
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.stamp[data-line-stamp='sm'] {
+  --yn-line-tile-icon-height: 22px;
+  width: 36px;
+  height: 36px;
+}

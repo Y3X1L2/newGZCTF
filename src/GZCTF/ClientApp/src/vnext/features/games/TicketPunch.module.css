@@ -1,0 +1,72 @@
+.bars {
+  position: relative;
+  width: 82px;
+  height: 20px;
+  background: var(--yn-ticket-bars);
+}
+
+/* 两片透明定位层随条码拍摄，冲头与带条纹的纸屑只绘制在转场中。 */
+.checking .die,
+.checking .chip {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.checking .die { width: 66px; height: 66px; view-transition-name: yn-ticket-die; }
+.checking .chip { width: 42px; height: 42px; view-transition-name: yn-ticket-chip; }
+
+.checking::view-transition-group(*) { animation: none; }
+.checking::view-transition-old(root),
+.checking::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.checking::view-transition-new(root) {
+  mask-image: linear-gradient(transparent var(--yn-context-height), black var(--yn-context-height));
+  animation: admit 720ms linear both;
+}
+
+.checking::view-transition-old(yn-ticket-die) {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--yn-art-map-ink) 0 46%, transparent 49% 55%, var(--yn-art-map-paper) 57%, transparent 59%),
+    linear-gradient(125deg, var(--yn-color-dim), var(--yn-spot-ink) 58%, var(--yn-art-map-ink));
+  box-shadow: 0 6px 12px var(--yn-color-hatch), inset 1px 1px 2px var(--yn-art-map-edge);
+  animation: punch 200ms ease-in-out both;
+}
+
+.checking::view-transition-old(yn-ticket-chip) {
+  border-radius: 50%;
+  background: var(--yn-ticket-bars) center / 82px 20px no-repeat var(--yn-color-surface);
+  color: var(--yn-color-muted);
+  box-shadow: 1px 2px 0 var(--yn-color-border-strong), 2px 9px 9px color-mix(in srgb, var(--yn-spot-ink) 26%, transparent);
+  animation: fall 490ms 118ms linear both;
+}
+
+@keyframes admit {
+  0%, 14% { clip-path: circle(0 at var(--yn-punch-center)); filter: brightness(0.3); }
+  15%, 30% {
+    clip-path: circle(21px at var(--yn-punch-center));
+    filter: brightness(0.72);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.26, 1);
+  }
+  100% { clip-path: circle(var(--yn-punch-radius) at var(--yn-punch-center)); filter: brightness(1); }
+}
+
+@keyframes punch {
+  0% { opacity: 0; transform: translateY(-20px) scale(1.55); }
+  28% { opacity: 1; }
+  53% { opacity: 1; transform: scale(0.79); }
+  100% { opacity: 0; transform: translateY(-12px) scale(1.36); }
+}
+
+@keyframes fall {
+  0% { opacity: 0; transform: perspective(520px) translate3d(0, 0, 0) rotate(0deg) rotateX(0deg); }
+  2%, 74% { opacity: 1; }
+  15% { transform: perspective(520px) translate3d(27px, -10px, 24px) rotate(36deg) rotateX(65deg); }
+  50% { transform: perspective(520px) translate3d(78px, 66px, 52px) rotate(120deg) rotateX(215deg); }
+  100% { opacity: 0; transform: perspective(520px) translate3d(122px, 416px, 0) rotate(240deg) rotateX(430deg); }
+}

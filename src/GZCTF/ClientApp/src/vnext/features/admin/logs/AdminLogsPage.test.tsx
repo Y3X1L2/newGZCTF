@@ -77,11 +77,23 @@ describe('Admin logs reading workflow', () => {
     expect(drawer.querySelector('details')).toBeNull()
     expect(within(drawer).getByText('后台事件，无请求 IP')).toBeVisible()
   })
+  it('shows the executing node when the log has no object and avoids repeating the title', () => {
+    const item = { ...log, resourceType: null, resourceId: null, resourceDisplayName: null, eventCode: null, msg: '记录内容' }
+    history.mockReturnValue({ logs: { contract: 'cursor', items: [item] } })
+    page()
+    expect(screen.getByText('训练节点一')).toBeVisible()
+    fireEvent.click(screen.getByText('记录内容'))
+    const drawer = within(screen.getByRole('dialog'))
+    expect(drawer.getByRole('heading', { name: '操作摘要' })).toBeVisible()
+    expect(drawer.getAllByText('记录内容')).toHaveLength(1)
+    expect(screen.queryByText('未记录操作对象')).toBeNull()
+  })
   it('searches semantic text and filters outcomes without inventing success', () => {
     page()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '能力变化' } })
     expect(screen.getByText('节点能力变化')).toBeVisible()
-    fireEvent.change(screen.getByRole('combobox', { name: '筛选当前页结果' }), { target: { value: 'Succeeded' } })
+    fireEvent.click(screen.getByRole('combobox', { name: '筛选当前页结果' }))
+    fireEvent.click(screen.getByRole('option', { name: '成功' }))
     expect(screen.getByText('没有符合条件的日志')).toBeVisible()
   })
   it('leaves new records buffered until explicit merge, then reconciles persisted history', () => {
@@ -125,7 +137,8 @@ describe('Admin logs reading workflow', () => {
       mutate: vi.fn(),
     })
     page('/admin/logs?page=2')
-    fireEvent.change(screen.getByRole('combobox', { name: '筛选当前页结果' }), { target: { value: 'Succeeded' } })
+    fireEvent.click(screen.getByRole('combobox', { name: '筛选当前页结果' }))
+    fireEvent.click(screen.getByRole('option', { name: '成功' }))
     expect(history).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 }))
   })
   it('shows actionable failure diagnostics and only one copy of safe detail', () => {

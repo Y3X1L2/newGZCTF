@@ -1,7 +1,8 @@
 import { ActionIcon, Progress, SegmentedControl, Switch } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Cpu, Gauge, HardDrive, Maximize2, MemoryStick, Minimize2, RefreshCw } from 'lucide-react'
+import { Activity, Cpu, Gauge, HardDrive, Maximize2, MemoryStick, Minimize2 } from 'lucide-react'
 import { useState, type ReactNode, type CSSProperties } from 'react'
+import { RefreshButton } from '../../../../../shared/Interaction'
 import { useWorkspaceApi, type Asset, type Node } from '../../api/client'
 import { Empty, ErrorMessage, Loading } from '../../foundation/Feedback'
 import { MetricChart } from '../../foundation/MetricChart'
@@ -172,17 +173,11 @@ export default function PerformanceWorkspace(props: Scope) {
             checked={live}
             onChange={(event) => setLive(event.currentTarget.checked)}
           />
-          <ActionIcon
-            variant="subtle"
-            aria-label="刷新性能"
-            loading={query.isFetching || snapshot.isFetching}
-            onClick={() => {
-              void query.refetch()
-              void snapshot.refetch()
-            }}
-          >
-            <RefreshCw size={15} />
-          </ActionIcon>
+          <RefreshButton
+            iconOnly size="sm" label="刷新性能"
+            disabled={query.isFetching || snapshot.isFetching}
+            onRefresh={() => Promise.all([query.refetch(), snapshot.refetch()])}
+          />
         </div>
       </header>
       {failures.map((error) => (

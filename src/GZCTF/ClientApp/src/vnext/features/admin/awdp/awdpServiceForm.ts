@@ -48,26 +48,26 @@ export function awdpServiceDraft(service: AwdpService | null): AwdpServiceDraft 
 }
 
 export function validateAwdpService(draft: AwdpServiceDraft) {
-  const errors: string[] = []
-  if (!draft.name.trim()) errors.push('服务名称不能为空。')
-  if (!draft.imageName.trim()) errors.push('容器镜像不能为空。')
+  const errors: { section: 'basic' | 'environment' | 'score' | 'round'; message: string }[] = []
+  if (!draft.name.trim()) errors.push({ section: 'basic', message: '服务名称不能为空。' })
+  if (!draft.imageName.trim()) errors.push({ section: 'environment', message: '容器镜像不能为空。' })
   if (!Number.isInteger(draft.exposePort) || draft.exposePort < 1 || draft.exposePort > 65_535)
-    errors.push('暴露端口必须为 1 到 65535 的整数。')
-  const positiveFields: Array<[keyof AwdpServiceDraft, string]> = [
-    ['originalScore', '原始分数'],
-    ['attackPoints', '攻击得分'],
-    ['slaPoints', 'SLA 得分'],
-    ['patchPoints', '修补得分'],
-    ['serviceAbnormalPenalty', '异常扣分'],
-    ['maxAttackPerRound', '每轮攻击次数'],
-    ['attackPhaseMinutes', '攻击阶段时长'],
-    ['patchPhaseMinutes', '修补阶段时长'],
-    ['totalRounds', '总轮数'],
+    errors.push({ section: 'environment', message: '暴露端口必须为 1 到 65535 的整数。' })
+  const positiveFields: Array<[keyof AwdpServiceDraft, string, 'score' | 'round']> = [
+    ['originalScore', '原始分数', 'score'],
+    ['attackPoints', '攻击得分', 'score'],
+    ['slaPoints', 'SLA 得分', 'score'],
+    ['patchPoints', '修补得分', 'score'],
+    ['serviceAbnormalPenalty', '异常扣分', 'score'],
+    ['maxAttackPerRound', '每轮攻击次数', 'round'],
+    ['attackPhaseMinutes', '攻击阶段时长', 'round'],
+    ['patchPhaseMinutes', '修补阶段时长', 'round'],
+    ['totalRounds', '总轮数', 'round'],
   ]
-  positiveFields.forEach(([key, label]) => {
+  positiveFields.forEach(([key, label, section]) => {
     const value = draft[key]
     if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0)
-      errors.push(`${label}必须为大于 0 的整数。`)
+      errors.push({ section, message: `${label}必须为大于 0 的整数。` })
   })
   if (
     !Number.isInteger(draft.maxResetCount) ||
@@ -75,7 +75,7 @@ export function validateAwdpService(draft: AwdpServiceDraft) {
     draft.maxResetCount < 0 ||
     draft.maxRecoveryCount < 0
   )
-    errors.push('重置和恢复次数必须为不小于 0 的整数。')
+    errors.push({ section: 'round', message: '重置和恢复次数必须为不小于 0 的整数。' })
   return errors
 }
 

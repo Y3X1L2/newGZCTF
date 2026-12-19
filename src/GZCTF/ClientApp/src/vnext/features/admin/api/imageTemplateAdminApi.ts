@@ -1,5 +1,5 @@
 import type { ImageType, OSType } from '@Api'
-import { contractFailure, isBoolean, isNullableString, isNumber, isRecord, isString } from './contractParsers'
+import { contractFailure, isBoolean, isNullableString, isNumber, isRecord, isString, parseNumberPage } from './contractParsers'
 import type { DockerRegistrySummary, ImageTemplateIdentity, ImageTemplateSummary } from './contracts'
 import { runtimeJsonClient, type RuntimeJsonClient, type RuntimeUploadOptions } from './runtimeJsonClient'
 
@@ -142,22 +142,7 @@ export function createImageTemplateAdminApi(client: RuntimeJsonClient = runtimeJ
         page: query.page ?? 1,
         pageSize: query.pageSize ?? 20,
       })
-      if (
-        !isRecord(value) ||
-        !isNumber(value.total) ||
-        !isNumber(value.page) ||
-        !isNumber(value.pageSize) ||
-        !Array.isArray(value.items) ||
-        !value.items.every(isImageTemplateSummary)
-      ) {
-        return contractFailure('Image template list', value)
-      }
-      return {
-        total: value.total,
-        page: value.page,
-        pageSize: value.pageSize,
-        items: value.items,
-      }
+      return parseNumberPage(value, isImageTemplateSummary, 'Image template list')
     },
 
     async detail(id: number) {

@@ -1,6 +1,6 @@
-import { ActionIcon, Drawer, SegmentedControl, Select, Switch } from '@mantine/core'
-import { RefreshCw } from 'lucide-react'
+import { Drawer, SegmentedControl, Select, Switch } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
+import { RefreshButton } from '../../../../../shared/Interaction'
 import { useWorkspaceApi, type Asset, type Schema } from '../../api/client'
 import { ErrorMessage } from '../../foundation/Feedback'
 import styles from './LogDrawer.module.css'
@@ -97,9 +97,7 @@ export function LogDrawer({
           ]}
         />
         <Switch size="xs" label="实时" checked={follow} onChange={(event) => setFollow(event.currentTarget.checked)} />
-        <ActionIcon variant="subtle" aria-label="刷新日志" onClick={() => setRefresh((value) => value + 1)}>
-          <RefreshCw size={15} />
-        </ActionIcon>
+        <RefreshButton iconOnly size="sm" label="刷新日志" onRefresh={() => setRefresh((value) => value + 1)} />
       </div>
       <ErrorMessage error={error} />
       <pre

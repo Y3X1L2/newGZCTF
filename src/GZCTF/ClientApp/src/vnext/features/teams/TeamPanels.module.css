@@ -1,0 +1,79 @@
+.settings,
+.panel {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: var(--yn-space-5);
+}
+.settings { gap: var(--yn-space-7); }
+.settings .group { padding-block: 0; }
+.request {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--yn-space-3);
+}
+.personCopy {
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-2);
+}
+.personLink {
+  color: var(--yn-color-text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--yn-color-border-strong);
+  text-underline-offset: 3px;
+}
+.personLink:hover {
+  text-decoration-color: var(--yn-color-text);
+}
+.avatarRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--yn-space-4);
+}
+.note {
+  margin: 0;
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yn-space-2);
+}
+.request {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.fileButton {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding-inline: var(--yn-space-4);
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-pill);
+  color: var(--yn-color-text);
+  cursor: pointer;
+}
+.fileButton:hover {
+  background: var(--yn-color-surface-muted);
+}
+.fileButton:has(.fileInput:focus-visible) {
+  outline: 2px solid var(--yn-color-focus);
+  outline-offset: 2px;
+}

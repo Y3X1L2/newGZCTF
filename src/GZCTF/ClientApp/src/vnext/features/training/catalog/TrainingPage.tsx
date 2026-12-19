@@ -1,316 +1,192 @@
-import { ArrowRight, BookOpenCheck, CalendarCheck, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { TrainingCourseModel, TrainingCourseStatus } from '@Api'
-import { ActionButton, InlineFeedback } from '../../../shared/Interaction'
-import { DataState, GeometricPoster, PageHeading, SectionHeading, StatusPill } from '../../../shared/Primitives'
+import { CalendarCheck, Plus } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { TrainingCourseProgressStatus, type TrainingCourseModel } from '@Api'
+import { responseStatus } from '../../../../api-client/swr'
+import {
+  ActionButton,
+  ActionLink,
+  DataState,
+  InlineFeedback,
+  PageShell,
+} from '../../../shared'
+import { useBookPageReady } from '../useBookPageReady'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
 import { useCurrentAccount } from '../../account/useCurrentAccount'
 import { trainingLearnerApi, useTrainingCourses, useTrainingOverview } from '../api/trainingLearnerApi'
-import { courseProgress, courseStatusLabel, matchesScope, TrainingScope, trainingScopes } from '../training'
-import { TrainingActivityCalendar } from './TrainingActivityCalendar'
+import { readPosition } from '../readingPosition'
+import { courseProgress, matchesScope, trainingScopes } from '../training'
+import { TrainingCatalogFilters } from './TrainingCatalogFilters'
 import { TrainingCourseCard } from './TrainingCourseCard'
+import accessibility from '../../../shared/Accessibility.module.css'
 import styles from './TrainingPage.module.css'
+import { TrainingResumeBanner } from './TrainingResumeBanner'
 
-function newestFirst(left: TrainingCourseModel, right: TrainingCourseModel) {
-  return (right.lastStudiedAt ?? right.updatedAt ?? 0) - (left.lastStudiedAt ?? left.updatedAt ?? 0)
-}
+const emptyCourses: TrainingCourseModel[] = []
 
 export function TrainingPage() {
   useVNextPageTitle('培训')
-  const account = useCurrentAccount()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const coursesRequest = useTrainingCourses()
-  const overviewRequest = useTrainingOverview()
-  const [featuredIndex, setFeaturedIndex] = useState(0)
-  const [featuredPaused, setFeaturedPaused] = useState(false)
-  const [checkingIn, setCheckingIn] = useState(false)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const { user, isTeacher, isAuthenticated } = useCurrentAccount()
+  const { data, error, mutate } = useTrainingCourses()
+  useBookPageReady(Boolean(data || error))
+  const status = responseStatus(error)
+  const overview = useTrainingOverview(isAuthenticated && status !== 401 && status !== 403)
+  const [checkInFailed, setCheckInFailed] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const { key: locationKey, pathname, search, hash } = useLocation()
+  const navigationType = useNavigationType()
+  const pendingSearches = useRef<string[]>([])
+  useLayoutEffect(() => {
+    // Keep consecutive edits together until the router commits their URL.
+    const pending = pendingSearches.current
+    const committed = pending.lastIndexOf(params.toString())
+    if (navigationType === 'POP' || committed < 0) pending.length = 0
+    else pending.splice(0, committed + 1)
+  }, [locationKey, navigationType, params])
 
-  const courses = coursesRequest.data ?? []
-  const query = (searchParams.get('q') ?? '').trim().toLocaleLowerCase('zh-CN')
-  const selectedTag = searchParams.get('tag') ?? ''
-  const rawScope = searchParams.get('scope') as TrainingScope | null
-  const scope = trainingScopes.some((item) => item.id === rawScope) ? (rawScope as TrainingScope) : 'all'
-
-  const tags = useMemo(
-    () =>
-      [...new Set(courses.flatMap((course) => course.tags ?? []).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, 'zh-CN')
-      ),
-    [courses]
+  const courses = error ? emptyCourses : data ?? emptyCourses
+  const query = params.get('q') ?? ''
+  const tag = params.get('tag') ?? ''
+  const canTeach = isTeacher || courses.some((course) => course.canEdit)
+  const scopes = trainingScopes.filter(
+    (item) => (item.id !== 'teaching' || canTeach) && (item.id !== 'learning' || isAuthenticated)
+  )
+  const requestedScope = params.get('scope') === 'draft' ? 'teaching' : params.get('scope')
+  const scope = scopes.find((item) => item.id === requestedScope)?.id ?? 'all'
+  const tags = useMemo(() => {
+    const values = new Set(courses.flatMap((course) => course.tags ?? []).filter(Boolean))
+    if (tag) values.add(tag)
+    return [...values].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+  }, [courses, tag])
+  const learning = useMemo(() => {
+    if (!isAuthenticated) return undefined
+    const candidates = courses.flatMap((course) => {
+      if (!course.id || !course.canLearn || course.progressStatus === TrainingCourseProgressStatus.Completed) return []
+      const position = readPosition(user?.userId, course.id)
+      const progress = courseProgress(course)
+      if (progress.total > 0 && progress.completed >= progress.total) return []
+      if (!matchesScope(course, 'learning') && !(position && course.progressStatus == null)) return []
+      return [
+        {
+          course: { ...course, id: course.id },
+          position,
+          studiedAt: Math.max(course.lastStudiedAt ?? 0, position?.visitedAt ?? 0),
+        },
+      ]
+    })
+    return candidates.sort((a, b) => b.studiedAt - a.studiedAt)[0]
+  }, [courses, isAuthenticated, user?.userId])
+  const keyword = query.trim().toLocaleLowerCase('zh-CN')
+  const visible = courses.filter(
+    (course) =>
+      matchesScope(course, scope) &&
+      (!tag || course.tags?.includes(tag)) &&
+      (!keyword ||
+        [course.title, course.summary, ...(course.tags ?? [])].join(' ').toLocaleLowerCase('zh-CN').includes(keyword))
   )
 
-  const featuredCourses = useMemo(() => {
-    const published = courses.filter((course) => course.status === TrainingCourseStatus.Published)
-    return [...(published.length ? published : courses)]
-      .sort((left, right) => {
-        const leftProgress = courseProgress(left).percent
-        const rightProgress = courseProgress(right).percent
-        if (leftProgress !== rightProgress) return rightProgress - leftProgress
-        return newestFirst(left, right)
-      })
-      .slice(0, 5)
-  }, [courses])
-
-  useEffect(() => {
-    if (featuredIndex < featuredCourses.length) return
-    setFeaturedIndex(0)
-  }, [featuredCourses.length, featuredIndex])
-
-  useEffect(() => {
-    if (featuredPaused || featuredCourses.length <= 1) return undefined
-    const timer = window.setInterval(() => setFeaturedIndex((current) => (current + 1) % featuredCourses.length), 6500)
-    return () => window.clearInterval(timer)
-  }, [featuredCourses.length, featuredPaused])
-
-  const roleCourses = useMemo(() => {
-    const editable = courses.filter((course) => course.canEdit).sort(newestFirst)
-    if (editable.length) return { title: '授课与管理', courses: editable.slice(0, 3) }
-    const recent = courses.filter((course) => course.canLearn || course.lastStudiedAt).sort(newestFirst)
-    return { title: '最近学习', courses: recent.slice(0, 3) }
-  }, [courses])
-
-  const visibleCourses = useMemo(
-    () =>
-      courses.filter((course) => {
-        const searchable =
-          `${course.title ?? ''} ${course.summary ?? ''} ${(course.tags ?? []).join(' ')}`.toLocaleLowerCase('zh-CN')
-        return (
-          (!query || searchable.includes(query)) &&
-          (!selectedTag || course.tags?.includes(selectedTag)) &&
-          matchesScope(course, scope)
-        )
-      }),
-    [courses, query, scope, selectedTag]
-  )
-
-  const updateParam = (key: string, value: string) => {
-    const next = new URLSearchParams(searchParams)
+  function filter(key: 'q' | 'scope' | 'tag', value: string) {
+    const pending = pendingSearches.current
+    const current = pending.at(-1) ?? params.toString()
+    const next = new URLSearchParams(current)
     if (value) next.set(key, value)
     else next.delete(key)
-    setSearchParams(next, { replace: true })
+    const search = next.toString()
+    if (search === current) return
+    pending.push(search)
+    setParams(next, { replace: key === 'q', preventScrollReset: true })
   }
 
-  const checkIn = async () => {
-    if (checkingIn || overviewRequest.data?.checkedInToday) return
-    setCheckingIn(true)
-    setFeedback(null)
+  async function checkIn() {
+    if (!overview.data || overview.data.checkedInToday) return
+    setCheckInFailed(false)
     try {
-      const overview = await trainingLearnerApi.checkIn()
-      await overviewRequest.mutate(overview, { revalidate: false })
-      setFeedback('今日签到已记录。')
+      const result = await trainingLearnerApi.checkIn()
+      await overview.mutate(result, { revalidate: false })
     } catch {
-      setFeedback('签到失败，请稍后重试。')
-    } finally {
-      setCheckingIn(false)
+      setCheckInFailed(true)
     }
   }
 
-  const featured = featuredCourses[featuredIndex]
-  const featuredProgress = featured ? courseProgress(featured) : null
+  if (error) {
+    const returnUrl = encodeURIComponent(pathname + search + hash)
+    return (
+      <PageShell>
+        <h1 className={accessibility.srOnly}>培训</h1>
+        {status === 401 ? (
+          <DataState
+            title="登录后查看课程"
+            description="登录后可以浏览培训目录，继续上次的学习进度。"
+            spot="unlock-key"
+            action={<ActionLink shape="pill" tone="primary" to={`/account/login?returnUrl=${returnUrl}`}>登录</ActionLink>}
+          />
+        ) : status === 403 ? (
+          <DataState title="没有课程访问权限" description="当前账户无法查看培训目录，请联系管理员。" />
+        ) : (
+          <DataState
+            title="课程加载失败"
+            error={error}
+            action={<ActionButton onClick={async () => { await mutate() }}>重试</ActionButton>}
+          />
+        )}
+      </PageShell>
+    )
+  }
 
   return (
-    <div className={styles.page}>
-      <PageHeading
-        actions={
-          <>
-            {account.isTeacher ? (
-              <Link className={styles.createLink} to="/training/courses/new">
-                <Plus size={17} />
-                创建课程
-              </Link>
-            ) : null}
-            {overviewRequest.data ? (
-              <ActionButton
-                disabled={checkingIn || overviewRequest.data.checkedInToday}
-                icon={<CalendarCheck size={17} />}
-                onClick={() => checkIn()}
-                tone={overviewRequest.data.checkedInToday ? 'secondary' : 'primary'}
-                type="button"
-              >
-                {overviewRequest.data.checkedInToday ? '今日已签到' : checkingIn ? '签到中' : '今日签到'}
-              </ActionButton>
-            ) : null}
-          </>
-        }
-        eyebrow="LEARNING CENTER"
-        title="培训"
-      />
-
-      {feedback ? (
-        <InlineFeedback tone={feedback.includes('失败') ? 'danger' : 'success'}>{feedback}</InlineFeedback>
-      ) : null}
-
-      {!coursesRequest.data && !coursesRequest.error ? (
-        <DataState loading title="课程加载中" />
-      ) : coursesRequest.error ? (
-        <DataState description="请稍后刷新重试。" title="课程加载失败" />
-      ) : (
-        <>
-          <div className={styles.overviewGrid}>
-            {featured && featuredProgress ? (
-              <section
-                className={styles.featured}
-                onMouseEnter={() => setFeaturedPaused(true)}
-                onMouseLeave={() => setFeaturedPaused(false)}
-              >
-                <div className={styles.featuredPoster} key={`poster-${featured.id}`}>
-                  <GeometricPoster alt={`${featured.title ?? '课程'}课程海报`} src={featured.coverUrl} tone="blue" />
-                </div>
-                <div className={styles.featuredBody} key={`body-${featured.id}`}>
-                  <div className={styles.featuredLabel}>
-                    <span>FEATURED COURSE</span>
-                    <StatusPill tone="success">{courseStatusLabel(featured)}</StatusPill>
-                  </div>
-                  <div className={styles.featuredTags}>
-                    {(featured.tags ?? []).slice(0, 4).map((tag) => (
-                      <StatusPill key={tag}>{tag}</StatusPill>
-                    ))}
-                  </div>
-                  <h2>{featured.title || `课程 ${featured.id}`}</h2>
-                  <p>{featured.summary || '课程简介尚未填写。'}</p>
-                  <div className={styles.featuredProgress}>
-                    <div>
-                      <span>当前学习进度</span>
-                      <strong>{featuredProgress.percent}%</strong>
-                    </div>
-                    <progress aria-label="重点课程学习进度" max={100} value={featuredProgress.percent} />
-                  </div>
-                  <div className={styles.featuredActions}>
-                    <Link to={`/training/courses/${featured.id}`}>
-                      {featured.canLearn ? '继续学习' : '查看课程'}
-                      <ArrowRight size={17} />
-                    </Link>
-                    {featuredCourses.length > 1 ? (
-                      <div className={styles.carouselControls}>
-                        <button
-                          aria-label="上一门重点课程"
-                          onClick={() =>
-                            setFeaturedIndex((featuredIndex - 1 + featuredCourses.length) % featuredCourses.length)
-                          }
-                          type="button"
-                        >
-                          <ChevronLeft size={18} />
-                        </button>
-                        <span>
-                          {featuredIndex + 1} / {featuredCourses.length}
-                        </span>
-                        <button
-                          aria-label="下一门重点课程"
-                          onClick={() => setFeaturedIndex((featuredIndex + 1) % featuredCourses.length)}
-                          type="button"
-                        >
-                          <ChevronRight size={18} />
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </section>
-            ) : null}
-
-            {overviewRequest.data ? (
-              <section className={styles.activitySection}>
-                <div className={styles.activityHeading}>
-                  <div>
-                    <span>LEARNING ACTIVITY</span>
-                    <h2>学习活动</h2>
-                    <p>最近四个月的课程阅读、章节完成、实验和签到记录。</p>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>平均进度</dt>
-                      <dd>{overviewRequest.data.averageProgress ?? 0}%</dd>
-                    </div>
-                    <div>
-                      <dt>完成章节</dt>
-                      <dd>{overviewRequest.data.completedChapterCount ?? 0}</dd>
-                    </div>
-                    <div>
-                      <dt>签到天数</dt>
-                      <dd>{overviewRequest.data.checkInDays ?? 0}</dd>
-                    </div>
-                    <div>
-                      <dt>连续签到</dt>
-                      <dd>{overviewRequest.data.currentCheckInStreak ?? 0}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <TrainingActivityCalendar activity={overviewRequest.data.activity ?? []} days={119} />
-              </section>
-            ) : null}
-          </div>
-
-          {roleCourses.courses.length ? (
-            <section>
-              <SectionHeading eyebrow="RECENT" title={roleCourses.title} />
-              <div className={styles.courseGrid}>
-                {roleCourses.courses.map((course) => (
-                  <TrainingCourseCard compact course={course} key={course.id} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          <section>
-            <SectionHeading eyebrow="CATALOG" title="所有课程" />
-            <div className={styles.toolbar}>
-              <label className={styles.search}>
-                <Search size={17} />
-                <input
-                  aria-label="搜索课程"
-                  onChange={(event) => updateParam('q', event.currentTarget.value)}
-                  placeholder="搜索课程名称、摘要或标签"
-                  type="search"
-                  value={searchParams.get('q') ?? ''}
-                />
-              </label>
-              <div aria-label="课程范围" className={styles.scopeFilters}>
-                {trainingScopes.map((item) => (
-                  <button
-                    className={scope === item.id ? styles.filterActive : styles.filter}
-                    key={item.id}
-                    onClick={() => updateParam('scope', item.id === 'all' ? '' : item.id)}
-                    type="button"
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              {tags.length ? (
-                <label className={styles.tagFilter}>
-                  <span>课程标签</span>
-                  <select onChange={(event) => updateParam('tag', event.currentTarget.value)} value={selectedTag}>
-                    <option value="">全部标签</option>
-                    {tags.map((tag) => (
-                      <option key={tag} value={tag}>
-                        {tag}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              <span className={styles.resultCount}>{visibleCourses.length} 门课程</span>
-            </div>
-
-            {visibleCourses.length ? (
-              <div className={styles.courseGrid}>
-                {visibleCourses.map((course) => (
-                  <TrainingCourseCard course={course} key={course.id} />
-                ))}
-              </div>
-            ) : (
-              <DataState description="调整搜索、范围或标签后重试。" title="没有符合条件的课程" />
-            )}
-          </section>
-
-          <footer className={styles.pageFooter}>
-            <BookOpenCheck size={17} />
-            课程内容、实验环境和理论练习均由平台统一记录学习状态。
-          </footer>
-        </>
+    <PageShell>
+      <h1 className={accessibility.srOnly}>培训</h1>
+      {learning && (
+        <TrainingResumeBanner
+          key={learning.course.id}
+          course={learning.course}
+          lastChapterId={learning.position?.chapterId}
+        />
       )}
-    </div>
+      <section aria-label="课程画册">
+        <TrainingCatalogFilters query={query} scope={scope} scopes={scopes} tag={tag} tags={tags} onChange={filter}>
+          {data && (
+            <span aria-live="polite" className={styles.count}>
+              {visible.length} 门课程
+            </span>
+          )}
+          {isAuthenticated && overview.data && (
+            <ActionButton
+              shape="pill"
+              size="sm"
+              icon={<CalendarCheck aria-hidden size={16} />}
+              loadingLabel="签到中"
+              disabled={overview.data.checkedInToday}
+              onClick={checkIn}
+            >
+              {overview.data.checkedInToday
+                ? `今日已签 · 连续 ${overview.data.currentCheckInStreak ?? 0} 天`
+                : '今日签到'}
+            </ActionButton>
+          )}
+          {isTeacher && (
+            <ActionLink icon={<Plus aria-hidden size={16} />} shape="pill" size="sm" to="/admin/courses/new">
+              新建课程
+            </ActionLink>
+          )}
+        </TrainingCatalogFilters>
+        {checkInFailed && <InlineFeedback tone="danger">签到失败，请稍后重试。</InlineFeedback>}
+        {!data ? (
+          <DataState loading title="课程加载中" />
+        ) : visible.length ? (
+          <div className={styles.grid}>
+            {visible.map((course) => (
+              <TrainingCourseCard course={course} key={course.id} />
+            ))}
+          </div>
+        ) : (
+          <DataState
+            spot={courses.length ? 'scan-sheet' : 'node-cursor'}
+            description={courses.length ? '调整搜索、范围或标签后重试。' : '课程发布后会显示在这里。'}
+            title={courses.length ? '没有符合条件的课程' : '暂无课程'}
+          />
+        )}
+      </section>
+    </PageShell>
   )
 }

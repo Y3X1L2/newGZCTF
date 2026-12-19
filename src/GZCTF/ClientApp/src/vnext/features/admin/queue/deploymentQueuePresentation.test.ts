@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DeploymentTask } from '../api'
 import {
+  deploymentProgress,
   deploymentStageLabel,
   deploymentStatusMeta,
   formatDeploymentDuration,
@@ -48,5 +49,16 @@ describe('deployment queue presentation', () => {
 
   it('formats duration from the actual start and completion timestamps', () => {
     expect(formatDeploymentDuration(task({ completedAt: 67_000 }))).toBe('1 分 5 秒')
+  })
+  it('shows queue position and elapsed wait before execution', () => {
+    const waiting = task({ statusKey: 'pending', startedAt: null, queuePosition: 2 })
+    expect(deploymentProgress(waiting)).toBe('排队第 2 位')
+    expect(formatDeploymentDuration(waiting, 16000)).toBe('15 秒')
+  })
+
+  it('prioritises failure details and never extends a terminal duration', () => {
+    const failed = task({ statusKey: 'failed', errorMessage: '校验失败', stageMessage: '处理中' })
+    expect(deploymentProgress(failed)).toBe('校验失败')
+    expect(formatDeploymentDuration(failed)).toBeNull()
   })
 })

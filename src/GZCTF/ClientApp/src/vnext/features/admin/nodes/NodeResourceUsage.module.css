@@ -1,0 +1,16 @@
+.usage {
+  display: grid;
+  flex: 1;
+  align-content: space-evenly;
+  gap: var(--yn-space-6);
+  padding-bottom: var(--yn-space-3);
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--yn-space-1);
+  font-size: var(--yn-font-xs);
+  color: var(--yn-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}

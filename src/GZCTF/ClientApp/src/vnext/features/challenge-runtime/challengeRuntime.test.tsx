@@ -44,6 +44,23 @@ describe('challenge runtime contract', () => {
     expect(runtime.create).toHaveBeenCalledOnce()
   })
 
+  it('makes a dossier address copyable and asks before replacing the team instance', async () => {
+    const user = userEvent.setup()
+    const runtime = controller({ phase: 'running', entry: 'example.test:8080', reset: vi.fn().mockResolvedValue(undefined) })
+    render(<InstanceControl controller={runtime} presentation="workbench" />)
+    const copy = vi.spyOn(navigator.clipboard, 'writeText')
+    await user.click(screen.getByRole('button', { name: '复制地址' }))
+    expect(copy).toHaveBeenCalledWith(runtime.entry)
+    const reset = screen.getByRole('button', { name: '重置' })
+    await user.click(reset)
+    expect(runtime.reset).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    expect(runtime.reset).not.toHaveBeenCalled()
+    await user.click(reset)
+    await user.click(screen.getByRole('button', { name: '确认重置' }))
+    expect(runtime.reset).toHaveBeenCalledOnce()
+  })
+
   it('normalizes a bare host entry and exposes a safe open action', () => {
     render(<InstanceControl controller={controller({ phase: 'running', entry: '10.24.0.30:32768' })} />)
 
@@ -82,6 +99,14 @@ describe('challenge runtime contract', () => {
     expect(screen.getByRole('button', { name: '刷新状态' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '销毁实例' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '重新创建' })).not.toBeInTheDocument()
+  })
+
+  it('练习入口失败且租期仍存在时，只提供刷新和销毁', () => {
+    const runtime = controller({ phase: 'failed', closeTime: Date.now() + 60_000, error: '入口未就绪' })
+    render(<InstanceControl controller={runtime} presentation="practice" />)
+    expect(screen.getByRole('button', { name: '刷新状态' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '销毁实例' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /开启/ })).toBeNull()
   })
 
   it('offers recreation when deployment failed before a runtime existed', () => {
@@ -132,6 +157,49 @@ describe('challenge runtime contract', () => {
       '/guacamole/#/client/connection'
     )
     expect(screen.getByRole('button', { name: '下载 RDP' })).toBeInTheDocument()
+  })
+
+  it('announces copy success and denied clipboard access without echoing connection data', async () => {
+    const user = userEvent.setup()
+    const copy = vi.spyOn(navigator.clipboard, 'writeText')
+    const entry = 'https://example.test/'
+    render(<InstanceControl controller={controller({ phase: 'running', entry })} />)
+    const button = screen.getByRole('button', { name: '复制实例入口' })
+
+    await user.click(button)
+    expect(copy).toHaveBeenCalledWith(entry)
+    expect(screen.getByRole('status')).toHaveTextContent('实例入口已复制')
+    copy.mockRejectedValueOnce(new Error('denied'))
+    await user.click(button)
+    expect(screen.getByRole('status')).toHaveTextContent('复制失败')
+    expect(screen.getByRole('status')).not.toHaveTextContent(entry)
+  })
+
+  it('distinguishes selected and solved steps and supports keyboard step selection', async () => {
+    const user = userEvent.setup()
+    const change = vi.fn()
+    render(
+      <FlagSubmission
+        activeFlagId={2}
+        challenge={{ flags: [{ id: 1 }, { id: 2 }, { id: 3 }] }}
+        disabledReason={null}
+        feedback={null}
+        onFlagChange={change}
+        onSubmit={vi.fn()}
+        onValueChange={vi.fn()}
+        pending={false}
+        solved={false}
+        solvedFlagIds={new Set([1])}
+        value=""
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Flag 1，已解出' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Flag 2', pressed: true })).toBeEnabled()
+    await user.tab()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Flag 3', pressed: false })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(change).toHaveBeenCalledWith(3)
   })
 
   it('submits a trimmed non-empty Flag through the shared form contract', async () => {

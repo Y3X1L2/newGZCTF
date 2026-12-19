@@ -1,5 +1,6 @@
 .pagination {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -9,6 +10,18 @@
   font-size: var(--yn-font-sm);
 }
 
+.summary,
+.singlePageCount {
+  color: var(--yn-color-muted);
+  font-family: var(--yn-font-mono);
+  font-size: var(--yn-font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.singlePageCount {
+  margin-top: var(--yn-space-3);
+}
+
 .pageSize,
 .actions {
   display: flex;
@@ -16,12 +29,12 @@
   gap: var(--yn-space-3);
 }
 
-.pageSize select {
-  padding: var(--yn-space-2) var(--yn-space-3);
-  border: 1px solid var(--yn-color-border);
-  border-radius: var(--yn-radius-sm);
-  background: var(--yn-color-surface);
-  color: var(--yn-color-text);
+.pageIndicator {
+  color: var(--yn-color-text-secondary);
+  font-family: var(--yn-font-mono);
+  font-size: var(--yn-font-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 @media (max-width: 479px) {
@@ -29,4 +42,13 @@
     width: 100%;
     justify-content: space-between;
   }
+}
+
+.pagination[data-quiet] {
+  justify-content: flex-end;
+  margin-top: var(--yn-space-2);
+}
+.pagination[data-quiet] .actions {
+  width: auto;
+  gap: var(--yn-space-1);
 }

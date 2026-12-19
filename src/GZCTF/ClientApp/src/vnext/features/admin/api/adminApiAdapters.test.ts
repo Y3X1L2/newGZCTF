@@ -53,45 +53,11 @@ function deploymentTask() {
 }
 
 describe('deploymentQueueAdminApi', () => {
-  it('uses the deployed page-number deployment-targets contract', async () => {
+  it('uses cursor pagination without an extra legacy request', async () => {
     const get = vi.fn().mockResolvedValue({
-      total: 449,
-      page: 2,
-      pageSize: 20,
-      items: [deploymentTask()],
+      items: [{ ...deploymentTask(), correlationId: deploymentTask().id, operation: 0, stage: 5 }],
+      nextCursor: 'next-page',
     })
-    const adapter = createDeploymentQueueAdminApi(createClient({ get }))
-
-    const result = await adapter.list({ status: 'completed', page: 2, pageSize: 20 })
-
-    expect(result).toMatchObject({
-      contract: 'deployment-targets',
-      total: 449,
-      page: 2,
-      pageSize: 20,
-      nextCursor: null,
-    })
-    expect(get).toHaveBeenCalledWith('/api/v1/deployment-targets', {
-      status: 'completed',
-      page: 2,
-      pageSize: 20,
-    })
-  })
-
-  it('falls back to the newer cursor contract when the legacy route resolves to SPA HTML', async () => {
-    const get = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new RuntimeApiError('Expected JSON', {
-          kind: 'contract',
-          status: 200,
-          code: 'non_json_response',
-        })
-      )
-      .mockResolvedValueOnce({
-        items: [{ ...deploymentTask(), correlationId: deploymentTask().id, operation: 0, stage: 5 }],
-        nextCursor: 'next-page',
-      })
     const adapter = createDeploymentQueueAdminApi(createClient({ get }))
 
     const result = await adapter.list({ cursor: 'current-page', pageSize: 10 })
@@ -103,11 +69,33 @@ describe('deploymentQueueAdminApi', () => {
       pageSize: 10,
       nextCursor: 'next-page',
     })
-    expect(get).toHaveBeenNthCalledWith(2, '/api/v1/deployment-queue', {
+    expect(get).toHaveBeenCalledOnce()
+    expect(get).toHaveBeenCalledWith('/api/v1/deployment-queue', {
       status: undefined,
       cursor: 'current-page',
       pageSize: 10,
     })
+  })
+
+  it('remembers the page-number fallback if the queue route returns SPA HTML', async () => {
+    const get = vi.fn()
+      .mockRejectedValueOnce(new RuntimeApiError('Expected JSON', {
+        kind: 'contract', status: 200, code: 'non_json_response',
+      }))
+      .mockResolvedValue({ total: 449, page: 2, pageSize: 20, items: [deploymentTask()] })
+    const adapter = createDeploymentQueueAdminApi(createClient({ get }))
+    const query = { status: 'completed', page: 2, pageSize: 20 }
+
+    await expect(adapter.list(query)).resolves.toMatchObject({
+      contract: 'deployment-targets',
+      total: 449,
+      page: 2,
+      pageSize: 20,
+      nextCursor: null,
+    })
+    await adapter.list(query)
+    expect(get).toHaveBeenNthCalledWith(2, '/api/v1/deployment-targets', query)
+    expect(get).toHaveBeenNthCalledWith(3, '/api/v1/deployment-targets', query)
   })
 
   it('parses the correlated Phase 7 task detail contract', async () => {

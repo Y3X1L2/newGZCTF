@@ -1,40 +1,33 @@
-import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
+import { RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useSWRConfig } from 'swr'
+import { EditorSection, PageBackNav, PageShell, RefreshButton, ToolbarGroup } from '../../../shared'
 import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../shared/Interaction'
 import { DataState } from '../../../shared/Primitives'
 import { errorMessage } from '../../../shared/errors'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
-import { nodeAdminApi, type NodeSummary } from '../api'
-import {
-  AdminPageHeader,
-  MetricItem,
-  MetricStrip,
-  ResourceMeter,
-  StatusBadge,
-} from '../shared/AdminWorkbench'
-import styles from './AdminNodeDetailPage.module.css'
+import { nodeAdminApi } from '../api'
+import { AdminFact } from '../shared/AdminFact'
+import { AdminSections } from '../shared/AdminSections'
+import { AdminPageHeader, ResourceMeter, StatusBadge } from '../shared/AdminWorkbench'
+import layout from '../shared/EditorLayout.module.css'
+import { MonitoringRow } from '../shared/MonitoringPanel'
+import { useAdminListBack } from '../shared/useAdminListNavigation'
+import { useAdminQueryState } from '../shared/useAdminQueryState'
 import { NodeCapacitySettings, type NodeCapacitySettingsValue } from './NodeCapacitySettings'
 import { NodeResourceTab } from './NodeResourceTab'
+import { NodeResourceUsage } from './NodeResourceUsage'
 import { NodeTelemetryPanel } from './NodeTelemetryPanel'
-import {
-  formatCpuUnits,
-  formatHeartbeat,
-  formatMemoryMiB,
-  nodeStatusMeta,
-  useAdminNode,
-} from './useAdminNodes'
+import { formatHeartbeat, nodeStatusMeta, useAdminNode } from './useAdminNodes'
+import { useNodeMetricHistory } from './useNodeMetricHistory'
 
 const tabs = [
-  { id: 'resources', label: '资源' },
-  { id: 'capacity', label: '容量' },
-  { id: 'network', label: '网络' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'events', label: '事件' },
+  { id: 'resources', label: '运行资源' },
+  { id: 'capacity', label: '容量配置' },
+  { id: 'network', label: '网络配置' },
+  { id: 'agent', label: '节点信息' },
 ] as const
-
-type NodeTab = (typeof tabs)[number]['id']
 
 function actionMessage(value: Record<string, unknown>) {
   if (typeof value.message === 'string') return value.message
@@ -42,93 +35,30 @@ function actionMessage(value: Record<string, unknown>) {
   return '操作请求已提交。'
 }
 
-function Facts({ children }: { children: React.ReactNode }) {
-  return <dl className={styles.facts}>{children}</dl>
-}
-
-function Fact({ label, value, wide = false }: { label: string; value: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className={wide ? styles.factWide : undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  )
-}
-
-function CapacityPanel({
-  node,
-  disabled,
-  onSave,
-}: {
-  node: NodeSummary
-  disabled: boolean
-  onSave: (value: NodeCapacitySettingsValue) => Promise<void>
-}) {
-  return (
-    <section className={styles.panel}>
-      <header>
-        <span>CAPACITY</span>
-        <h2>容量与负载</h2>
-      </header>
-      <div className={styles.capacityGrid}>
-        <ResourceMeter
-          detail={`${node.allocatedContainers} 已分配 · ${node.reservedContainers} 已预留`}
-          label="Docker 槽位"
-          max={node.maxContainers}
-          value={node.allocatedContainers}
-        />
-        <ResourceMeter
-          detail={`${node.allocatedVms} 已分配 · ${node.reservedVms} 已预留`}
-          label="VM 槽位"
-          max={node.maxVms}
-          value={node.allocatedVms}
-        />
-        <ResourceMeter
-          detail={`${formatCpuUnits(node.usedCpuUnits)} / ${formatCpuUnits(node.totalCpuUnits)}`}
-          label="CPU"
-          max={node.totalCpuUnits}
-          value={node.usedCpuUnits}
-        />
-        <ResourceMeter
-          detail={`${formatMemoryMiB(node.usedMemoryMiB)} / ${formatMemoryMiB(node.totalMemoryMiB)}`}
-          label="内存"
-          max={node.totalMemoryMiB}
-          value={node.usedMemoryMiB}
-        />
-        <ResourceMeter
-          detail={`${node.portPoolStart}-${node.portPoolEnd}`}
-          label="公网端口池"
-          max={node.totalPorts}
-          value={node.usedPorts}
-        />
-      </div>
-      <Facts>
-        <Fact label="当前容器" value={node.currentContainers} />
-        <Fact label="当前虚拟机" value={node.currentVms} />
-        <Fact label="CPU" value={`${formatCpuUnits(node.usedCpuUnits)} / ${formatCpuUnits(node.totalCpuUnits)}`} />
-        <Fact label="内存" value={`${formatMemoryMiB(node.usedMemoryMiB)} / ${formatMemoryMiB(node.totalMemoryMiB)}`} />
-      </Facts>
-      <NodeCapacitySettings disabled={disabled} node={node} onSave={onSave} />
-    </section>
-  )
-}
-
 export function AdminNodeDetailPage() {
+  const { back, returnToList } = useAdminListBack('/admin/nodes')
+  return (
+    <>
+      <PageBackNav {...back} label="返回节点列表" />
+      <NodeDetail onRemoved={returnToList} />
+    </>
+  )
+}
+
+function NodeDetail({ onRemoved }: { onRemoved: () => void }) {
   const { nodeId } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const navigate = useNavigate()
+  const query = useAdminQueryState()
+  const history = useNodeMetricHistory(nodeId)
   const swr = useSWRConfig()
   const { node, error, isLoading, isRefreshing, mutate } = useAdminNode(nodeId)
   const [working, setWorking] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ tone: 'danger' | 'success'; message: string } | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const requestedTab = searchParams.get('tab') as NodeTab | null
-  const activeTab = tabs.some((tab) => tab.id === requestedTab) ? (requestedTab as NodeTab) : 'resources'
-
+  const activeTab = tabs.find((tab) => tab.id === query.params.get('tab'))?.id ?? 'resources'
   useVNextPageTitle(node ? `${node.name} · 节点管理` : '节点详情')
 
   const refresh = async () => {
-    await Promise.all([mutate(), swr.mutate('vnext:admin:nodes')])
+    await Promise.all([mutate(), history.mutate(), swr.mutate('vnext:admin:nodes')])
   }
 
   const toggleScheduling = async () => {
@@ -174,7 +104,7 @@ export function AdminNodeDetailPage() {
     try {
       await nodeAdminApi.deregister(node.id)
       await swr.mutate('vnext:admin:nodes')
-      navigate('/admin/nodes', { replace: true })
+      onRemoved()
       return true
     } catch (deleteError) {
       setFeedback({ tone: 'danger', message: errorMessage(deleteError, '节点注销失败。') })
@@ -191,23 +121,11 @@ export function AdminNodeDetailPage() {
   const status = nodeStatusMeta(node.status)
 
   return (
-    <div className={styles.page}>
-      <Link className={styles.backLink} to="/admin/nodes">
-        <ArrowLeft size={16} />
-        返回节点列表
-      </Link>
+    <PageShell gap="none">
       <AdminPageHeader
         actions={
           <>
-            <ActionButton
-              loading={isRefreshing}
-              disabled={isRefreshing}
-              icon={<RefreshCw size={16} />}
-              onClick={refresh}
-              type="button"
-            >
-              {isRefreshing ? '正在刷新…' : '刷新节点'}
-            </ActionButton>
+            <RefreshButton label="刷新节点" disabled={isRefreshing} onRefresh={refresh} />
             <ActionButton
               loading={working === 'schedule'}
               disabled={Boolean(working)}
@@ -216,51 +134,11 @@ export function AdminNodeDetailPage() {
             >
               {working === 'schedule' ? '正在更新' : node.isSchedulable ? '暂停调度' : '恢复调度'}
             </ActionButton>
-            <ActionButton
-              loading={working === 'agent'}
-              disabled={Boolean(working) || node.isLocal}
-              icon={<RefreshCw size={16} />}
-              onClick={syncAgent}
-              type="button"
-            >
-              {working === 'agent' ? '正在同步' : '同步 Agent'}
-            </ActionButton>
-            <ActionButton
-              disabled={Boolean(working) || node.isLocal}
-              icon={<Trash2 size={16} />}
-              onClick={() => setDeleteOpen(true)}
-              tone="danger"
-              type="button"
-            >
-              注销节点
-            </ActionButton>
           </>
         }
-        description={`${node.hostAddress}:${node.agentPort} · ${node.isLocal ? '本地平台节点' : '远程运行节点'}`}
-        eyebrow="NODE CONTROL"
         title={node.name}
+        titleAccessory={<StatusBadge tone={status.tone}>{status.label}</StatusBadge>}
       />
-
-      <NodeTelemetryPanel nodeId={node.id} nodes={[node]} failed={Boolean(error)} />
-
-      <MetricStrip>
-        <MetricItem
-          detail={node.isSchedulable ? '参与新任务调度' : '不接收新任务'}
-          label="运行状态"
-          tone={status.tone}
-          value={status.label}
-        />
-        <MetricItem
-          detail={`${node.portPoolStart}-${node.portPoolEnd}`}
-          label="公网端口"
-          value={`${node.usedPorts} / ${node.totalPorts}`}
-        />
-      </MetricStrip>
-
-      <div className={styles.statusLine}>
-        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-        <span>{formatHeartbeat(node.lastHeartbeat)}</span>
-      </div>
 
       {error ? (
         <InlineFeedback tone="danger">节点刷新失败，当前显示上次成功读取的数据。请重试刷新。</InlineFeedback>
@@ -270,61 +148,43 @@ export function AdminNodeDetailPage() {
         <InlineFeedback tone="danger">{node.unschedulableReasons.join('；')}</InlineFeedback>
       ) : null}
 
-      <nav aria-label="节点详情视图" className={styles.tabs}>
-        {tabs.map((tab) => (
-          <button
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            data-active={activeTab === tab.id || undefined}
-            key={tab.id}
-            onClick={() => {
-              const next = new URLSearchParams(searchParams)
-              if (tab.id === 'resources') next.delete('tab')
-              else next.set('tab', tab.id)
-              next.delete('page')
-              next.delete('type')
-              next.delete('status')
-              setSearchParams(next)
-            }}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
-
-      <div className={styles.tabContent}>
+      <div className={layout.stack}>
+        <MonitoringRow primaryFirst>
+          <NodeTelemetryPanel nodeId={node.id} nodes={error ? [] : [node]} history={history} />
+          <NodeResourceUsage node={node} failed={Boolean(error)} />
+        </MonitoringRow>
+        <AdminSections
+          label="节点详情视图"
+          sections={tabs}
+          section={activeTab}
+          onChange={(tab) => query.update({ tab: tab === 'resources' ? null : tab, type: null, status: null })}
+        />
         {activeTab === 'resources' ? <NodeResourceTab nodeId={node.id} onMutated={refresh} /> : null}
-        {activeTab === 'capacity' ? (
-          <CapacityPanel disabled={Boolean(working)} node={node} onSave={saveCapacity} />
-        ) : null}
+        <div hidden={activeTab !== 'capacity'}>
+          <NodeCapacitySettings disabled={Boolean(working)} node={node} onSave={saveCapacity} />
+        </div>
         {activeTab === 'network' ? (
-          <section className={styles.panel}>
-            <header>
-              <span>NETWORK</span>
-              <h2>网络与端口</h2>
-            </header>
-            <Facts>
-              <Fact label="节点地址" value={node.hostAddress} />
-              <Fact label="Agent 端口" value={node.agentPort} />
-              <Fact label="端口池模式" value={node.portPoolMode} />
-              <Fact label="公网端口范围" value={`${node.portPoolStart}-${node.portPoolEnd}`} />
-              <Fact label="已占用端口" value={`${node.usedPorts} / ${node.totalPorts}`} />
-            </Facts>
-          </section>
+          <EditorSection title="网络与端口">
+            <dl className={layout.facts}>
+              <AdminFact label="节点地址" value={node.hostAddress} />
+              <AdminFact label="Agent 端口" value={node.agentPort} />
+              <AdminFact label="端口池模式" value={node.portPoolMode} />
+              <AdminFact label="公网端口范围" value={`${node.portPoolStart}-${node.portPoolEnd}`} />
+            </dl>
+            <ResourceMeter label="已占用端口" value={node.usedPorts} max={node.totalPorts} />
+          </EditorSection>
         ) : null}
         {activeTab === 'agent' ? (
-          <section className={styles.panel}>
-            <header>
-              <span>AGENT</span>
-              <h2>Agent 与心跳</h2>
-            </header>
-            <Facts>
-              <Fact label="Agent 版本" value={node.agentVersion || '未上报'} />
-              <Fact label="能力清单版本" value={node.capabilityManifestSchemaVersion || '—'} />
-              <Fact label="最后心跳" value={formatHeartbeat(node.lastHeartbeat)} />
-              <Fact label="能力上报" value={formatHeartbeat(node.capabilityObservedAt)} />
-            </Facts>
-            <div className={styles.panelActions}>
+          <EditorSection title="Agent 与心跳">
+            <dl className={layout.facts}>
+              <AdminFact label="节点类型" value={node.isLocal ? '本地' : '远程'} />
+              <AdminFact label="调度开关" value={node.isSchedulable ? '开启' : '暂停'} />
+              <AdminFact label="Agent 版本" value={node.agentVersion || '未上报'} />
+              <AdminFact label="能力清单版本" value={node.capabilityManifestSchemaVersion} />
+              <AdminFact label="最后心跳" value={formatHeartbeat(node.lastHeartbeat)} />
+              <AdminFact label="能力上报" value={formatHeartbeat(node.capabilityObservedAt)} />
+            </dl>
+            <ToolbarGroup>
               <ActionButton
                 loading={working === 'agent'}
                 disabled={Boolean(working) || node.isLocal}
@@ -334,14 +194,19 @@ export function AdminNodeDetailPage() {
               >
                 同步 Agent
               </ActionButton>
-            </div>
-          </section>
-        ) : null}
-        {activeTab === 'events' ? (
-          <DataState title="节点事件暂不可查看" />
+              <ActionButton
+                disabled={Boolean(working) || node.isLocal}
+                icon={<Trash2 size={16} />}
+                onClick={() => setDeleteOpen(true)}
+                tone="danger"
+                type="button"
+              >
+                注销节点
+              </ActionButton>
+            </ToolbarGroup>
+          </EditorSection>
         ) : null}
       </div>
-
       <VNextConfirmDialog
         confirmLabel="注销节点"
         confirmationText={node.name}
@@ -352,6 +217,6 @@ export function AdminNodeDetailPage() {
         open={deleteOpen}
         title={`注销 ${node.name}？`}
       />
-    </div>
+    </PageShell>
   )
 }

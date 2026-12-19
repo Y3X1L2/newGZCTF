@@ -1,214 +1,89 @@
-import { Play, RefreshCw, Square } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useOutletContext, useSearchParams } from 'react-router'
-import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
+import { Play, Square } from 'lucide-react'
+import { useState } from 'react'
+import { useOutletContext } from 'react-router'
+import { ActionButton, DataState, PageShell, FilterBar, RefreshButton, InlineFeedback, PopoverSelect, StatusBadge, ToolbarGroup, VNextConfirmDialog } from '../../../shared'
 import { errorMessage } from '../../../shared/errors'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
-import { awdpPhase, patchMeta, phaseMeta } from '../../awdp/awdpDomain'
+import { phaseMeta } from '../../awdp/awdpDomain'
 import type { GameAdminOutletContext } from '../games/GameAdminShell'
-import { AdminPageHeader, MetricItem, MetricStrip, StatusBadge } from '../shared/AdminWorkbench'
-import styles from './AdminAwdp.module.css'
-import { AwdpAttackLogPanel, AwdpPatchLogPanel, AwdpScoreboardPanel } from './AwdpAuditPanels'
+import { hasGameSection } from '../games/gameSections'
+import { AdminPageHeader } from '../shared/AdminWorkbench'
+import { AdminSections } from '../shared/AdminSections'
+import layout from '../shared/EditorLayout.module.css'
+import { AwdpRecordTable } from './AwdpRecordTable'
+import { AwdpScoreboardPanel } from './AwdpAuditPanels'
 import { AwdpRuntimePanel } from './AwdpRuntimePanel'
 import { AwdpServicePanel } from './AwdpServicePanel'
 import { awdpServiceWarnings } from './awdpServiceForm'
-import { useAdminAwdpController } from './useAdminAwdpController'
-
-type Tab = 'attacks' | 'patches' | 'runtime' | 'scoreboard' | 'services'
-const tabs: Array<{ id: Tab; label: string }> = [
-  { id: 'services', label: '服务配置' },
-  { id: 'runtime', label: '轮次与实例' },
-  { id: 'patches', label: '补丁记录' },
-  { id: 'attacks', label: '攻击日志' },
-  { id: 'scoreboard', label: 'AWDP 榜单' },
-]
+import { awdpTabs, recordFilters, useAdminAwdpController } from './useAdminAwdpController'
 
 export function AdminAwdpPage() {
   const { game } = useOutletContext<GameAdminOutletContext>()
-  const gameId = game.id as number
-  const controller = useAdminAwdpController(gameId)
-  const [params, setParams] = useSearchParams()
-  const [lifecycleAction, setLifecycleAction] = useState<'start' | 'stop' | null>(null)
-  const requestedTab = params.get('tab') as Tab | null
-  const tab: Tab = tabs.some((item) => item.id === requestedTab) ? requestedTab! : 'services'
-  useVNextPageTitle(`${game.title} · AWDP 管理`)
+  const id = hasGameSection(game.gameType, 'awdp') ? game.id ?? 0 : 0
+  const controller = useAdminAwdpController(id)
+  const { status, current, section, select, running, operation, feedback } = controller
+  const [action, setAction] = useState<'start' | 'stop' | null>(null)
+  useVNextPageTitle(game.title + ' · AWDP 服务')
+  if (!id) return <DataState title="当前赛制不使用 AWDP 服务" />
+  if (status.isLoading) return <DataState loading title="正在读取轮次" />
 
-  const setTab = (nextTab: Tab) => {
-    const next = new URLSearchParams(params)
-    next.set('tab', nextTab)
-    setParams(next, { replace: true })
-  }
-  const metrics = useMemo(() => {
-    const snapshot = controller.snapshot
-    return {
-      running: snapshot?.instances.filter((item) => item.running).length ?? 0,
-      instances: snapshot?.instances.length ?? 0,
-      completeServices: snapshot?.services.filter((service) => awdpServiceWarnings(service).length === 0).length ?? 0,
-      successfulPatches:
-        snapshot?.patches.filter((patch) => patchMeta(patch.finalStatus).tone === 'success').length ?? 0,
-    }
-  }, [controller.snapshot])
-
-  if (controller.loading && !controller.snapshot)
-    return <DataState description="正在读取服务、轮次和运行实例。" loading title="AWDP 管理加载中" />
-  if (!controller.snapshot)
-    return (
-      <DataState
-        description={errorMessage(controller.error, '当前比赛没有 AWDP 配置，或接口暂不可用。')}
-        title="无法打开 AWDP 管理"
-      />
-    )
-  const snapshot = controller.snapshot
-  const phase = phaseMeta(snapshot.status.status)
-  const running = awdpPhase(snapshot.status.status) === 'attack' || awdpPhase(snapshot.status.status) === 'patch'
-  const readyToStart = snapshot.services.length > 0 && metrics.completeServices === snapshot.services.length
-  const executeLifecycle = async () => {
-    if (!lifecycleAction) return false
-    const success = await controller.setRunning(lifecycleAction === 'start')
-    if (success) setLifecycleAction(null)
-    return success
-  }
-
+  const phase = phaseMeta(status.data?.status ?? null)
+  const services = controller.services.data
+  const ready = services?.length && services.every(service => !awdpServiceWarnings(service).length)
+  const locked = Boolean(status.error || !status.data || current.error)
+  const { records, recordFilter } = controller
   return (
-    <div className={styles.page}>
-      <AdminPageHeader
-        actions={
-          <>
-            <ActionButton
-              disabled={controller.operation !== null || running || !readyToStart}
-              icon={<Play size={16} />}
-              onClick={() => setLifecycleAction('start')}
-              tone="primary"
-              type="button"
-            >
-              开始 AWDP
-            </ActionButton>
-            <ActionButton
-              disabled={controller.operation !== null || !running}
-              icon={<Square size={15} />}
-              onClick={() => setLifecycleAction('stop')}
-              tone="danger"
-              type="button"
-            >
-              停止当前轮次
-            </ActionButton>
-            <ActionButton
-              disabled={controller.refreshing}
-              icon={<RefreshCw size={16} />}
-              onClick={controller.refresh}
-              type="button"
-            >
-              刷新
-            </ActionButton>
-          </>
-        }
-        eyebrow="AWDP CONTROL"
-        title="AWDP 管理"
-      />
-      <MetricStrip>
-        <MetricItem
-          detail={`第 ${snapshot.status.currentRound} 轮`}
-          label="当前阶段"
-          tone={phase.tone}
-          value={phase.label}
-        />
-        <MetricItem
-          detail={`${metrics.completeServices} 个含 Checker 与 Exp`}
-          label="服务配置"
-          tone={
-            metrics.completeServices === snapshot.services.length && snapshot.services.length ? 'success' : 'warning'
-          }
-          value={`${metrics.completeServices}/${snapshot.services.length}`}
-        />
-        <MetricItem
-          detail="运行 / 全部"
-          label="队伍实例"
-          tone={metrics.running === metrics.instances && metrics.instances ? 'success' : 'neutral'}
-          value={`${metrics.running}/${metrics.instances}`}
-        />
-        <MetricItem
-          detail="漏洞验证成功"
-          label="有效补丁"
-          tone={metrics.successfulPatches ? 'success' : 'neutral'}
-          value={metrics.successfulPatches}
-        />
-      </MetricStrip>
-      <div className={styles.liveRow}>
-        <StatusBadge
-          tone={
-            controller.monitorState === 'connected'
-              ? 'success'
-              : controller.monitorState === 'offline'
-                ? 'danger'
-                : 'warning'
-          }
-        >
-          {controller.monitorState === 'connected'
-            ? 'Monitor Hub 已连接'
-            : controller.monitorState === 'offline'
-              ? 'Monitor Hub 已断开'
-              : 'Monitor Hub 连接中'}
-        </StatusBadge>
-      </div>
-      {controller.feedback ? (
-        <InlineFeedback tone={controller.feedback.tone}>{controller.feedback.message}</InlineFeedback>
-      ) : null}
-      {controller.error ? (
-        <InlineFeedback tone="danger">
-          {errorMessage(controller.error, 'AWDP 状态刷新失败，当前显示最后一次有效快照。')}
-        </InlineFeedback>
-      ) : null}
-      {!running && !readyToStart ? (
-        <InlineFeedback>开始 AWDP 前至少需要一个服务，并为每个服务配置 Checker 与 Exp 脚本。</InlineFeedback>
-      ) : null}
-      <nav aria-label="AWDP 管理视图" className={styles.tabs}>
-        {tabs.map((item) => (
-          <button
-            className={tab === item.id ? styles.tabActive : styles.tab}
-            key={item.id}
-            onClick={() => setTab(item.id)}
-            type="button"
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
-      <section className={styles.workspace}>
-        {tab === 'services' ? (
-          <AwdpServicePanel
-            images={controller.images}
-            onDelete={controller.deleteService}
-            onSave={controller.saveService}
-            operation={controller.operation}
-            services={snapshot.services}
-          />
-        ) : null}
-        {tab === 'runtime' ? (
-          <AwdpRuntimePanel
-            instances={snapshot.instances}
-            onAction={controller.runInstanceAction}
-            operation={controller.operation}
-          />
-        ) : null}
-        {tab === 'patches' ? <AwdpPatchLogPanel patches={snapshot.patches} /> : null}
-        {tab === 'attacks' ? <AwdpAttackLogPanel logs={snapshot.attackLogs} /> : null}
-        {tab === 'scoreboard' ? <AwdpScoreboardPanel scoreboard={snapshot.scoreboard} /> : null}
-      </section>
-      <VNextConfirmDialog
-        confirmLabel={lifecycleAction === 'start' ? '确认开始' : '确认停止'}
-        confirmationText={lifecycleAction === 'start' ? game.title : undefined}
-        description={lifecycleAction === 'start' ? '已通过报名的队伍将获得服务实例。' : undefined}
-        message={
-          lifecycleAction === 'start'
-            ? `${snapshot.services.length} 个服务将进入部署。请确认 Checker、Exp、镜像和节点容量均已验证。`
-            : '将结束当前轮次并清理比赛实例。'
-        }
-        onClose={() => setLifecycleAction(null)}
-        onConfirm={executeLifecycle}
-        open={Boolean(lifecycleAction)}
-        title={lifecycleAction === 'start' ? '开始 AWDP？' : '停止当前 AWDP？'}
-      />
-    </div>
+    <PageShell>
+      <AdminPageHeader title="AWDP 服务" actions={<ToolbarGroup>
+        {status.data && <StatusBadge tone={phase.tone}>
+          {status.data.currentRound ? '第 ' + status.data.currentRound + ' 轮 · ' : ''}{phase.label}
+        </StatusBadge>}
+        <RefreshButton iconOnly disabled={controller.refreshing} onRefresh={controller.refresh} />
+      </ToolbarGroup>} />
+      <FilterBar>
+        <AdminSections label="AWDP 分区" section={section} sections={awdpTabs} onChange={select} />
+        {recordFilter && <PopoverSelect label="记录类型" shape="rounded" value={recordFilter}
+          options={recordFilters} onChange={controller.selectRecord} />}
+      </FilterBar>
+      {Boolean(status.error) && <InlineFeedback tone="danger">轮次状态读取失败，请刷新后再操作。</InlineFeedback>}
+      {feedback && <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback>}
+      {Boolean(current.error) && <InlineFeedback tone="danger">{errorMessage(current.error, '当前分区读取失败。')}
+        {!recordFilter && current.data && ' 当前显示上次读取的数据。'} <ActionButton size="sm" onClick={controller.refresh}>重试</ActionButton>
+      </InlineFeedback>}
+      {current.isLoading && <DataState loading title="正在读取当前分区" />}
+      {section === 'services' && services && <AwdpServicePanel services={services}
+        operation={operation} onSave={controller.saveService} onDelete={controller.deleteService}
+        locked={locked || running} failure={feedback?.tone === 'danger' ? feedback.message : undefined} />}
+      {section === 'services' && !running && services && <FilterBar>
+        <span className={layout.note}>{ready ? '启动后将为已通过审核的队伍部署服务。' : '请先创建服务并补齐验证配置。'}</span>
+        <ActionButton disabled={locked || !!operation || !ready} icon={<Play size={15} />} onClick={() => setAction('start')}>开始 AWDP</ActionButton>
+      </FilterBar>}
+      {section === 'runtime' && <>
+        <FilterBar>
+          <span className={layout.note}>{controller.monitorState === 'connected' ? '实时更新' : '每 30 秒自动刷新'}</span>
+          {running && <ActionButton disabled={!!operation || !!status.error} tone="danger" size="sm"
+            icon={<Square size={14} />} onClick={() => setAction('stop')}>停止当前轮次</ActionButton>}
+        </FilterBar>
+        {controller.runtime.data && <AwdpRuntimePanel instances={controller.runtime.data}
+          disabled={locked || !!operation || !running} onAction={controller.runInstanceAction} />}
+      </>}
+      {recordFilter && records.data && <>
+        <AwdpRecordTable filter={recordFilter} patches={records.data.patches} attacks={records.data.attacks} />
+        {records.hasMore && <ToolbarGroup><ActionButton disabled={records.isValidating}
+          onClick={records.loadMore}>加载更多</ActionButton></ToolbarGroup>}
+      </>}
+      {section === 'scoreboard' && controller.scoreboard.data && <AwdpScoreboardPanel scoreboard={controller.scoreboard.data} />}
+      <VNextConfirmDialog title={action === 'start' ? '开始 AWDP？' : '停止当前轮次？'}
+        confirmationText={action === 'start' ? game.title : undefined}
+        message={action === 'start' ? '请确认服务配置和节点容量。已通过审核的队伍将获得服务实例。' : '当前轮次将结束，比赛实例将被清理。'}
+        confirmLabel={action === 'start' ? '确认开始' : '确认停止'} open={Boolean(action)} onClose={() => setAction(null)}
+        onConfirm={async () => {
+          if (status.error || (action === 'start' ? running || !ready : !running)) return false
+          const ok = await controller.setRunning(action === 'start')
+          setAction(null)
+          if (ok) select('runtime')
+          return ok
+        }} />
+    </PageShell>
   )
 }

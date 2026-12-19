@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+import { useSWRConfig } from 'swr'
 import api from '@Api'
 
 const swrOptions = { revalidateOnFocus: false } as const
@@ -12,6 +14,15 @@ export function useTrainingChapter(courseId: number, chapterId: number, enabled:
 
 export function useTrainingChallenge(courseId: number, chapterId: number, challengeId: number, enabled: boolean) {
   return api.trainingCourse.useTrainingCourseChallenge(courseId, challengeId, { chapterId }, swrOptions, enabled)
+}
+
+export function useRefreshTrainingProgress(courseId: number, chapterId: number) {
+  const { mutate } = useSWRConfig()
+  // Capture the mutation's original chapter even if the reader moves on before it resolves.
+  return useCallback(async () => {
+    const course = `/api/training/courses/${courseId}`
+    await Promise.all([mutate(course), mutate(`${course}/chapters/${chapterId}`)])
+  }, [mutate, courseId, chapterId])
 }
 
 export const trainingChapterApi = {

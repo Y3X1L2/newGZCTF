@@ -1,20 +1,24 @@
-import { Download, ExternalLink, FileText, Link2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, ExternalLink, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { TrainingCourseResourceEditModel, TrainingCourseResourceModel, TrainingCourseResourceType } from '@Api'
+import { DataTable, ToolbarGroup } from '../../../../shared'
 import {
-  TrainingCourseModel,
-  TrainingCourseResourceEditModel,
-  TrainingCourseResourceModel,
-  TrainingCourseResourceType,
-} from '@Api'
-import { FileField, SelectField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
-import { DataState, StatusPill } from '../../../../shared/Primitives'
+  FileField,
+  NumericField,
+  PopoverField,
+  TextAreaField,
+  TextField,
+  ToggleField,
+} from '../../../../shared/FormControls'
+import { ActionButton, InlineFeedback, VNextDialog, VNextConfirmDialog } from '../../../../shared/Interaction'
 import { errorMessage } from '../../../../shared/errors'
 import { safeResourceHref } from '../../../../shared/urls'
-import { trainingAdminApi, uploadTrainingAsset } from '../../admin/trainingAdminApi'
+import { EditDeleteActions } from '../../../admin/shared/TableActions'
+import { TableIdentity } from '../../../admin/shared/TableIdentity'
+import { trainingAdminApi, uploadTrainingAsset } from '../../api/trainingAdminApi'
 import { formatFileSize, formatTrainingDate } from '../../training'
-import { CourseManagementPanelHeader } from './CourseManagementPanelHeader'
-import styles from './CourseResourcesPanel.module.css'
+import type { ManagedCourse } from '../courseRoutes'
+import styles from './CourseManagement.module.css'
 
 const emptyDraft = (): TrainingCourseResourceEditModel => ({
   title: '',
@@ -34,20 +38,15 @@ function resourceTypeLabel(type?: TrainingCourseResourceType) {
 
 export function CourseResourcesPanel({
   course,
-  canOpenLearning,
   onCourseChanged,
 }: {
-  course: TrainingCourseModel
-  canOpenLearning: boolean
+  course: ManagedCourse
   onCourseChanged: () => Promise<unknown>
 }) {
-  const courseId = course.id ?? 0
+  const courseId = course.id
   const resources = useMemo(
-    () =>
-      [...(course.resources ?? [])]
-        .filter((resource) => course.canEdit || resource.isVisible !== false)
-        .sort((left, right) => (left.order ?? 0) - (right.order ?? 0)),
-    [course.canEdit, course.resources]
+    () => [...(course.resources ?? [])].sort((left, right) => (left.order ?? 0) - (right.order ?? 0)),
+    [course.resources]
   )
   const [editOpen, setEditOpen] = useState(false)
   const [editingResource, setEditingResource] = useState<TrainingCourseResourceModel | null>(null)
@@ -68,6 +67,7 @@ export function CourseResourcesPanel({
     setEditingResource(null)
     setDraft({ ...emptyDraft(), order: resources.length + 1 })
     setFile(null)
+    setFeedback(null)
     setEditOpen(true)
   }
 
@@ -83,6 +83,7 @@ export function CourseResourcesPanel({
       isVisible: resource.isVisible ?? true,
     })
     setFile(null)
+    setFeedback(null)
     setEditOpen(true)
   }
 
@@ -118,103 +119,100 @@ export function CourseResourcesPanel({
   }
 
   const deleteResource = async () => {
-    if (!deleteTarget?.id || saving) return
-    setSaving(true)
+    if (!deleteTarget?.id) return
     try {
       await trainingAdminApi.deleteResource(courseId, deleteTarget.id)
       await onCourseChanged()
-      setDeleteTarget(null)
       setFeedback({ tone: 'success', message: '课程资源已删除。' })
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '课程资源删除失败。') })
-    } finally {
-      setSaving(false)
     }
   }
 
   return (
     <section className={styles.panel}>
-      <CourseManagementPanelHeader
-        actions={
-          course.canEdit ? (
-            <ActionButton icon={<Plus size={17} />} onClick={openCreate} type="button">
-              添加资源
-            </ActionButton>
-          ) : null
-        }
-        description={canOpenLearning ? undefined : '报名通过后开放资源下载。'}
-        eyebrow="COURSE MATERIALS"
-        title="课程资源"
-      />
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      {resources.length ? (
-        <div className={styles.resourceList}>
-          {resources.map((resource) => {
-            const href = safeResourceHref(resource.downloadUrl || resource.externalUrl)
-            const external = resource.type !== TrainingCourseResourceType.File
-            return (
-              <article key={resource.id}>
-                <span className={styles.resourceIcon}>{external ? <Link2 size={18} /> : <FileText size={18} />}</span>
-                <div className={styles.resourceIdentity}>
-                  <strong>{resource.title || resource.fileName || '未命名资源'}</strong>
-                  <small>{resource.description || resource.fileName || resource.externalUrl || '暂无说明'}</small>
-                </div>
-                <StatusPill tone={resource.isVisible === false ? 'warning' : 'neutral'}>
-                  {resource.isVisible === false ? '已隐藏' : resourceTypeLabel(resource.type)}
-                </StatusPill>
-                <span className={styles.resourceMeta}>
-                  {formatFileSize(resource.fileSize)}
-                  <small>{formatTrainingDate(resource.createdAt)}</small>
-                </span>
-                <div className={styles.resourceActions}>
-                  {canOpenLearning && href ? (
+      <ToolbarGroup>
+        <ActionButton tone="primary" icon={<Plus size={17} />} onClick={openCreate}>
+          添加资源
+        </ActionButton>
+      </ToolbarGroup>
+      {!editOpen && feedback && <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback>}
+      <DataTable
+        caption="课程资源列表"
+        rows={resources}
+        rowKey={(item) => item.id!}
+        emptyTitle="暂无课程资源"
+        emptyDescription="可添加本地文件、外部链接或视频。"
+        columns={[
+          {
+            id: 'name',
+            header: '资料',
+            render: (item) => (
+              <TableIdentity
+                title={item.title || item.fileName || '未命名资源'}
+                detail={item.description || item.fileName || item.externalUrl}
+              />
+            ),
+          },
+          { id: 'type', header: '类型', visibility: 'tablet', render: (item) => resourceTypeLabel(item.type) },
+          {
+            id: 'size',
+            header: '大小',
+            visibility: 'desktop',
+            render: (item) => (item.fileSize ? formatFileSize(item.fileSize) : '—'),
+          },
+          {
+            id: 'created',
+            header: '添加时间',
+            visibility: 'desktop',
+            render: (item) => formatTrainingDate(item.createdAt),
+          },
+          {
+            id: 'status',
+            header: '状态',
+            width: 'compact',
+            render: (item) => (item.isVisible === false ? '隐藏' : '可见'),
+          },
+          {
+            id: 'actions',
+            header: '操作',
+            align: 'right',
+            width: 'compact',
+            render: (item) => {
+              const href = safeResourceHref(item.downloadUrl || item.externalUrl)
+              const external = item.type !== TrainingCourseResourceType.File
+              return (
+                <EditDeleteActions
+                  name={item.title || '资源'}
+                  onEdit={() => openEdit(item)}
+                  onDelete={() => setDeleteTarget(item)}
+                >
+                  {href && (
                     <a
+                      className={styles.openResource}
                       aria-label={external ? '打开资源' : '下载资源'}
                       href={href}
                       rel="noreferrer noopener"
                       target="_blank"
-                      title={external ? '打开资源' : '下载资源'}
                     >
                       {external ? <ExternalLink size={16} /> : <Download size={16} />}
                     </a>
-                  ) : null}
-                  {course.canEdit ? (
-                    <>
-                      <button aria-label="编辑资源" onClick={() => openEdit(resource)} title="编辑资源" type="button">
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        aria-label="删除资源"
-                        onClick={() => setDeleteTarget(resource)}
-                        title="删除资源"
-                        type="button"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      ) : (
-        <DataState description="课程教师尚未提供课程级资源。" title="暂无课程资源" />
-      )}
+                  )}
+                </EditDeleteActions>
+              )
+            },
+          },
+        ]}
+      />
 
       <VNextDialog
-        eyebrow="COURSE MATERIAL"
+        closeDisabled={saving}
         footer={
           <>
-            <ActionButton onClick={() => setEditOpen(false)} type="button">
+            <ActionButton disabled={saving} onClick={() => setEditOpen(false)} type="button">
               取消
             </ActionButton>
-            <ActionButton
-              disabled={saving || !draft.title.trim()}
-              onClick={() => save()}
-              tone="primary"
-              type="button"
-            >
+            <ActionButton disabled={saving || !draft.title.trim()} onClick={() => save()} tone="primary" type="button">
               {saving ? '正在保存' : editingResource ? '保存修改' : '添加资源'}
             </ActionButton>
           </>
@@ -224,6 +222,7 @@ export function CourseResourcesPanel({
         title={editingResource ? '编辑课程资源' : '添加课程资源'}
         wide
       >
+        {feedback && <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback>}
         <div className={styles.formGrid}>
           <TextField
             label="资源名称"
@@ -232,15 +231,16 @@ export function CourseResourcesPanel({
             required
             value={draft.title}
           />
-          <SelectField
+          <PopoverField
             label="资源类型"
-            onValueChange={(value) => updateDraftField('type', value as TrainingCourseResourceType)}
-            value={draft.type}
-          >
-            <option value={TrainingCourseResourceType.File}>本地文件</option>
-            <option value={TrainingCourseResourceType.Link}>外部链接</option>
-            <option value={TrainingCourseResourceType.Video}>视频链接</option>
-          </SelectField>
+            onChange={(value) => updateDraftField('type', value as TrainingCourseResourceType)}
+            value={String(draft.type ?? '')}
+            options={[
+              { value: TrainingCourseResourceType.File, label: '本地文件' },
+              { value: TrainingCourseResourceType.Link, label: '外部链接' },
+              { value: TrainingCourseResourceType.Video, label: '视频链接' },
+            ]}
+          />
           <TextAreaField
             label="资源说明"
             maxLength={512}
@@ -250,13 +250,8 @@ export function CourseResourcesPanel({
           />
           {draft.type === TrainingCourseResourceType.File ? (
             <FileField
-              hint={
-                file
-                  ? `待上传：${file.name}`
-                  : editingResource?.fileName
-                    ? `当前文件：${editingResource.fileName}`
-                    : undefined
-              }
+              file={file}
+              hint={!file && editingResource?.fileName ? `当前文件：${editingResource.fileName}` : undefined}
               label="资源文件"
               onChange={setFile}
             />
@@ -269,12 +264,10 @@ export function CourseResourcesPanel({
               value={draft.externalUrl ?? ''}
             />
           )}
-          <TextField
+          <NumericField
             label="排序"
-            min={1}
-            onValueChange={(value) => updateDraftField('order', Number(value))}
-            type="number"
-            value={draft.order ?? 1}
+            onValueChange={(value) => updateDraftField('order', value ? Number(value) : undefined)}
+            value={draft.order ?? ''}
           />
           <ToggleField
             checked={draft.isVisible ?? true}
@@ -285,31 +278,15 @@ export function CourseResourcesPanel({
         </div>
       </VNextDialog>
 
-      <VNextDialog
+      <VNextConfirmDialog
         description="删除后学生将无法继续打开或下载该资源。"
-        eyebrow="DELETE MATERIAL"
-        footer={
-          <>
-            <ActionButton onClick={() => setDeleteTarget(null)} type="button">
-              取消
-            </ActionButton>
-            <ActionButton
-              disabled={saving}
-              icon={<Trash2 size={16} />}
-              onClick={() => deleteResource()}
-              tone="danger"
-              type="button"
-            >
-              {saving ? '正在删除' : '确认删除'}
-            </ActionButton>
-          </>
-        }
         onClose={() => setDeleteTarget(null)}
         open={Boolean(deleteTarget)}
         title={`删除资源“${deleteTarget?.title ?? ''}”`}
-      >
-        <InlineFeedback tone="danger">资源绑定会被永久移除，本地上传文件是否清理由平台资源策略决定。</InlineFeedback>
-      </VNextDialog>
+        confirmLabel="确认删除"
+        message="资源绑定会被永久移除，本地上传文件是否清理由平台资源策略决定。"
+        onConfirm={deleteResource}
+      />
     </section>
   )
 }

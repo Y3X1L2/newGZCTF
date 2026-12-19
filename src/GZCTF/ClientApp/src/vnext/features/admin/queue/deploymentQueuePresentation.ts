@@ -1,6 +1,6 @@
 import type { DeploymentTask } from '../api'
-import { formatAdminDate } from '../shared/adminFormat'
 import type { AdminStatusTone } from '../shared/AdminWorkbench'
+import { formatAdminDate } from '../shared/adminFormat'
 
 export { formatAdminDate }
 
@@ -37,7 +37,11 @@ export function deploymentStatusMeta(status: string) {
   if (normalized === 'running') return { label: '执行中', tone: 'info' as AdminStatusTone, active: true }
   if (normalized === 'scheduled') return { label: '已分配', tone: 'info' as AdminStatusTone, active: true }
   if (normalized === 'scheduling') return { label: '调度中', tone: 'warning' as AdminStatusTone, active: true }
-  return { label: normalized === 'pending' ? '等待中' : status || '未知', tone: 'warning' as AdminStatusTone, active: true }
+  return {
+    label: normalized === 'pending' ? '等待中' : status || '未知',
+    tone: 'warning' as AdminStatusTone,
+    active: activeDeploymentStatuses.has(normalized),
+  }
 }
 
 export function deploymentStageLabel(stage: number | null | undefined, fallback?: string | null) {
@@ -53,12 +57,32 @@ export function deploymentSlotsLabel(task: DeploymentTask) {
 }
 
 export function formatDeploymentDuration(task: DeploymentTask, now = Date.now()) {
+  if (task.completedAt == null && !deploymentStatusMeta(task.statusKey).active) return null
   const end = task.completedAt ?? now
   const start = task.startedAt ?? task.createdAt
-  const seconds = Math.max(0, Math.round((end - start) / 1000))
+  if (end < start) return null
+  const seconds = Math.round((end - start) / 1000)
   if (seconds < 60) return `${seconds} 秒`
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes} 分 ${seconds % 60} 秒`
   const hours = Math.floor(minutes / 60)
   return `${hours} 小时 ${minutes % 60} 分`
 }
+
+export function deploymentProgress(task: DeploymentTask) {
+  const meta = deploymentStatusMeta(task.statusKey)
+  if (meta.active && task.startedAt == null && task.queuePosition > 0) return `排队第 ${task.queuePosition} 位`
+  if (!meta.active)
+    return (
+      task.errorMessage || task.stageMessage || (task.completedAt ? formatAdminDate(task.completedAt, false) : null)
+    )
+  return task.blockedReasonCode || deploymentStageLabel(task.stage, task.stageMessage)
+}
+
+export const statusOptions = [
+  { value: '', label: '全部状态' },
+  ...[...activeDeploymentStatuses, 'completed', 'failed', 'cancelled'].map((value) => ({
+    value,
+    label: deploymentStatusMeta(value).label,
+  })),
+]

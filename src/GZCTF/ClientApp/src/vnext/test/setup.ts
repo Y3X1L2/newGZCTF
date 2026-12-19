@@ -38,6 +38,13 @@ Object.defineProperty(window, 'requestAnimationFrame', {
   value: (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0),
 })
 
+// 帧编号来自上面的定时器，组件卸载时必须用同一套接口取消。
+Object.defineProperty(window, 'cancelAnimationFrame', {
+  configurable: true,
+  writable: true,
+  value: (frame: number) => window.clearTimeout(frame),
+})
+
 Object.defineProperty(navigator, 'clipboard', {
   configurable: true,
   value: { writeText: async () => undefined },

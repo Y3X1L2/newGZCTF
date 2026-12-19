@@ -1,17 +1,15 @@
 import {
-  ChallengeCategory,
   ChallengeEditDetailModel,
   ChallengeInfoModel,
   ChallengeType,
   EnvironmentType,
   GameInfoModel,
   GameType,
-  ImageStatus,
-  ImageType,
-  OSType,
 } from '@Api'
-import type { ImageTemplateSummary } from '../api'
+import { formatGameTime } from '../../games/gameCatalog'
+import { isContainerChallenge } from '../questions/challengeOptions'
 import type { AdminStatusTone } from '../shared/AdminWorkbench'
+import { formatAdminDate } from '../shared/adminFormat'
 
 export type GameLifecycle = 'scheduled' | 'running' | 'ended'
 
@@ -36,6 +34,23 @@ export function gameTypeLabel(type?: GameType) {
   if (type === GameType.Penetration) return '渗透演练'
   if (type === GameType.Mixed) return '混合赛制'
   return 'CTF Jeopardy'
+}
+
+export const gameTypeOptions = Object.values(GameType).map(value => ({ value, label: gameTypeLabel(value) }))
+
+/** 同日只写一次日期，当年赛程在紧凑位置省略年份，跨年始终保留两个年份。 */
+export function formatGameSchedule(game: Pick<GameInfoModel, 'start' | 'end'>, compact = false) {
+  const start = new Date(game.start)
+  const end = new Date(game.end)
+  const sameYear = start.getFullYear() === end.getFullYear()
+  const short = compact && sameYear && start.getFullYear() === new Date().getFullYear()
+  const format = (value: number) => short ? formatGameTime(value) : formatAdminDate(value, false)
+  return {
+    start: format(game.start),
+    end: start.toDateString() === end.toDateString()
+      ? end.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+      : format(game.end),
+  }
 }
 
 export function gameLifecycle(game: Pick<GameInfoModel, 'start' | 'end'>, now = Date.now()): GameLifecycle {
@@ -125,27 +140,6 @@ export function validateGameImportFile(file: Pick<File, 'name' | 'size' | 'type'
   return issues
 }
 
-export function challengeTypeLabel(type?: ChallengeType) {
-  if (type === ChallengeType.DynamicContainer) return '动态容器'
-  if (type === ChallengeType.StaticContainer) return '静态容器'
-  if (type === ChallengeType.DynamicAttachment) return '动态附件'
-  return '静态附件'
-}
-
-export function challengeCategoryLabel(category?: ChallengeCategory) {
-  return category ?? ChallengeCategory.Misc
-}
-
-export function challengeEnvironmentLabel(environment?: EnvironmentType | null) {
-  if (environment === EnvironmentType.Docker) return 'Docker'
-  if (environment === EnvironmentType.WindowsVM) return 'Windows VM'
-  return '无环境'
-}
-
-export function isContainerChallenge(type?: ChallengeType) {
-  return type === ChallengeType.DynamicContainer || type === ChallengeType.StaticContainer
-}
-
 export function challengeConfigurationIssues(challenge: ChallengeInfoModel | ChallengeEditDetailModel) {
   const issues: string[] = []
   if (!challenge.title.trim()) issues.push('缺少题目名称')
@@ -165,17 +159,10 @@ export function challengeConfigurationIssues(challenge: ChallengeInfoModel | Cha
   if ('flagTemplate' in challenge && challenge.type === ChallengeType.DynamicContainer && !challenge.flagTemplate?.trim()) {
     issues.push('缺少动态 Flag 模板')
   }
-  if ('attachment' in challenge && challenge.type === ChallengeType.StaticAttachment && !challenge.attachment) {
-    issues.push('缺少题目附件')
+  // 静态附件型也用于纯题面题，只有动态附件题要求每条规则绑定文件。
+  if ('flags' in challenge && challenge.type === ChallengeType.DynamicAttachment &&
+    challenge.flags.some(flag => !flag.attachment)) {
+    issues.push('有判题规则未绑定动态附件')
   }
   return issues
-}
-
-export function templateAvailableForEnvironment(template: ImageTemplateSummary, environment: EnvironmentType) {
-  if (template.status !== ImageStatus.Ready) return false
-  if (environment === EnvironmentType.Docker) return template.imageType === ImageType.Docker
-  if (environment === EnvironmentType.WindowsVM) {
-    return template.imageType !== ImageType.Docker && template.osType === OSType.Windows
-  }
-  return false
 }

@@ -65,7 +65,7 @@ Browser
 ### 环境要求
 
 - .NET 10 SDK
-- Node.js 与 pnpm
+- Node.js 24（至少 24.14）与 pnpm 11.25.0，版本见 [ClientApp/package.json](src/GZCTF/ClientApp/package.json)
 - Docker Desktop 或 Docker Engine
 
 ### 启动依赖
@@ -80,9 +80,11 @@ docker compose -f docker-compose.dev.yml up -d
 dotnet restore src/GZCTF.slnx
 
 cd src/GZCTF/ClientApp
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
+
+正式 Web 在 [ClientApp](src/GZCTF/ClientApp) 维护。开发服务器使用同源代理，默认后端为 `http://127.0.0.1:8080`，按需在本地 `.env` 设置 `BACKEND_URL`。只看界面可在 ClientApp 执行 `pnpm dev:demo`，演示数据仅用于本地预览。设计示例见[设计语言](docs/architecture/frontend/design-language.md)。
 
 后端可使用 IDE、`dotnet run --project src/GZCTF/GZCTF.csproj` 或 `GZCTF.AppHost` 启动。具体配置以本地开发环境为准，敏感配置不得提交到仓库。
 
@@ -97,9 +99,11 @@ cd src/GZCTF/ClientApp
 pnpm build
 ```
 
-`pnpm build` 包含多语言校验、lint、严格类型检查、架构检查、前端测试、生产构建和制品预算。基础设施功能还必须在真实 Docker、KVM、Registry、节点和网关环境中验收。
+`pnpm build` 包含多语言校验、lint、严格类型检查、架构检查、前端测试、预览与演示服务测试、生产构建和制品预算。基础设施功能还必须在真实 Docker、KVM、Registry、节点和网关环境中验收。
 
 ## 部署
+
+在主站仓库根目录执行 `dotnet tool restore` 和 `pwsh -File scripts/deployment/build-gzctf-release.ps1`，默认从当前提交构建 ClientApp，前后端打成一个发布包。无需独立 Web 仓库或常驻 Node 服务。详见[单站发布与回滚](docs/operations/vnext-maintenance-window-rollout.md#新版-web-随主站发布)。
 
 生产环境不是简单执行 `docker compose up`。正式发布需要数据库备份、迁移检查、独立 release 目录、原子切换、节点与镜像验证以及业务冒烟测试。
 

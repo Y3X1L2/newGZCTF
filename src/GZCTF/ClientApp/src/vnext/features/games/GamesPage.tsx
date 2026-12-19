@@ -1,13 +1,19 @@
-import { ChevronLeft, ChevronRight, Clock3, Search, Users } from 'lucide-react'
-import { motion } from 'motion/react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { DataState, GeometricPoster, PageHeading, StatusPill } from '../../shared/Primitives'
+import { ChevronRight, Clock3, Users } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { PaginationBar } from '../../shared/CatalogPagination'
+import { PageShell } from '../../shared/Layout'
+import { DataState, StatusBadge } from '../../shared/Primitives'
+import { SegmentedControl, segmentedItemClassName } from '../../shared/SegmentedControl'
+import { FilterBar, SearchInput } from '../../shared/Toolbar'
+import { isPlainClick } from '../../shared/navigationTransition'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
+import { GamePoster } from './GamePosterArt'
 import styles from './GamesPage.module.css'
 import {
   formatGameRange,
   GameListStatus,
+  gameSerial,
   gameStatusLabel,
   gameStatusTone,
   participationLabel,
@@ -17,13 +23,33 @@ import {
 const PAGE_SIZE = 10
 const validStatuses = new Set<GameListStatus>(['ongoing', 'upcoming', 'ended'])
 
+const statusFilters: Array<{ value: GameListStatus | null; label: string }> = [
+  { value: null, label: '全部' },
+  { value: 'ongoing', label: '进行中' },
+  { value: 'upcoming', label: '即将开始' },
+  { value: 'ended', label: '已结束' },
+]
+
 function parsePage(value: string | null) {
   const page = Number(value)
   return Number.isInteger(page) && page > 0 ? page : 1
 }
 
+// 仅保留最近一次从目录打开的卡片。返回时等列表数据就绪再恢复阅读位置。
+let lastSelection: { id: number; search: string; top: number } | undefined
+
 export function GamesPage() {
   const catalog = useGameCatalog()
+  const { search } = useLocation()
+  const selected = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    if (catalog.isLoading) return
+    if (lastSelection?.search === search && selected.current) {
+      window.scrollTo({ top: lastSelection.top, behavior: 'instant' })
+      selected.current.focus({ preventScroll: true })
+    }
+    lastSelection = undefined
+  }, [catalog.isLoading, search])
   const [searchParams, setSearchParams] = useSearchParams()
   const statusValue = searchParams.get('status')
   const status = validStatuses.has(statusValue as GameListStatus) ? (statusValue as GameListStatus) : null
@@ -75,12 +101,12 @@ export function GamesPage() {
   const visibleGames = filteredGames.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 
   useEffect(() => {
-    if (page <= pageCount) return
+    if (catalog.isLoading || catalog.error || page <= pageCount) return
     const next = new URLSearchParams(searchParams)
     if (pageCount <= 1) next.delete('page')
     else next.set('page', String(pageCount))
     setSearchParams(next, { replace: true })
-  }, [page, pageCount, searchParams, setSearchParams])
+  }, [catalog.isLoading, catalog.error, page, pageCount, searchParams, setSearchParams])
 
   const setStatus = (nextStatus: GameListStatus | null) => {
     const next = new URLSearchParams(searchParams)
@@ -95,121 +121,90 @@ export function GamesPage() {
     if (nextPage <= 1) next.delete('page')
     else next.set('page', String(nextPage))
     setSearchParams(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
   }
 
-  const onQueryChange = (event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)
-
   return (
-    <div className={styles.page}>
-      <PageHeading
-        eyebrow="EXERCISE INDEX"
-        title="赛事中心"
-        actions={<span className={styles.resultCount}>{filteredGames.length} 场赛事</span>}
-      />
+    <PageShell>
+      <h1 className={styles.srOnly}>赛事中心</h1>
 
-      <section className={styles.toolbar} aria-label="赛事筛选">
-        <label className={styles.searchBox}>
-          <Search aria-hidden="true" size={17} />
-          <input
-            aria-label="搜索赛事"
-            onChange={onQueryChange}
-            placeholder="搜索赛事名称或简介"
-            type="search"
-            value={query}
-          />
-        </label>
-        <div className={styles.statusFilters}>
-          <button
-            className={!status ? styles.filterActive : styles.filter}
-            onClick={() => setStatus(null)}
-            type="button"
-          >
-            全部 <span>{counts.all}</span>
-          </button>
-          <button
-            className={status === 'ongoing' ? styles.filterActive : styles.filter}
-            onClick={() => setStatus('ongoing')}
-            type="button"
-          >
-            进行中 <span>{counts.ongoing}</span>
-          </button>
-          <button
-            className={status === 'upcoming' ? styles.filterActive : styles.filter}
-            onClick={() => setStatus('upcoming')}
-            type="button"
-          >
-            即将开始 <span>{counts.upcoming}</span>
-          </button>
-          <button
-            className={status === 'ended' ? styles.filterActive : styles.filter}
-            onClick={() => setStatus('ended')}
-            type="button"
-          >
-            已结束 <span>{counts.ended}</span>
-          </button>
-        </div>
-      </section>
+      <FilterBar>
+        <SearchInput
+          className={styles.search}
+          label="搜索赛事"
+          onValueChange={setQuery}
+          placeholder="搜索赛事名称或简介"
+          value={query}
+        />
+        <SegmentedControl activeKey={status ?? 'all'} aria-label="赛事状态" className={styles.filters} role="group">
+          {statusFilters.map((filter) => (
+            <button
+              aria-pressed={status === filter.value}
+              className={segmentedItemClassName}
+              key={filter.label}
+              onClick={() => setStatus(filter.value)}
+              type="button"
+            >
+              {filter.label}
+              <span className={styles.filterCount}>{counts[filter.value ?? 'all']}</span>
+            </button>
+          ))}
+        </SegmentedControl>
+      </FilterBar>
 
       {catalog.isLoading ? (
         <DataState loading title="赛事加载中" />
       ) : catalog.error ? (
-        <DataState description="请稍后刷新重试。" title="赛事加载失败" />
+        <DataState error={catalog.error} description="请稍后刷新重试。" title="赛事加载失败" />
       ) : visibleGames.length > 0 ? (
-        <motion.section className={styles.gameList} layout>
-          {visibleGames.map((game, index) => (
-            <motion.article key={game.id} layout="position">
-              <Link className={styles.gameRow} to={`/games/${game.id}`}>
-                <span className={styles.rowIndex}>
-                  {String((safePage - 1) * PAGE_SIZE + index + 1).padStart(2, '0')}
-                </span>
+        <ul aria-label="赛事列表" className={styles.games}>
+          {visibleGames.map((game) => (
+            <li key={game.id}>
+              <Link
+                className={styles.game}
+                to={`/games/${game.id}`}
+                ref={lastSelection?.id === game.id ? selected : undefined}
+                onClick={(event) => {
+                  if (isPlainClick(event)) lastSelection = { id: game.id, search, top: window.scrollY }
+                }}
+                state={{ gameSearch: search }}
+              >
                 <span className={styles.poster}>
-                  <GeometricPoster alt={`${game.title || '赛事'}海报`} src={game.poster} />
+                  <GamePoster seed={game.id} src={game.poster} status={game.status} title={game.title} />
                 </span>
-                <span className={styles.gameMain}>
-                  <span className={styles.gameTitleLine}>
-                    <h2>{game.title || `赛事 ${game.id}`}</h2>
-                    <StatusPill tone={gameStatusTone(game.status)}>{gameStatusLabel(game.status)}</StatusPill>
+                <div className={styles.copy}>
+                  <div className={styles.titleLine}>
+                    <h2 className={styles.title}>{game.title || `赛事 ${game.id}`}</h2>
+                    <StatusBadge tone={gameStatusTone(game.status)}>{gameStatusLabel(game.status)}</StatusBadge>
+                  </div>
+                  <span className={styles.summary}>{game.summary || '赛事介绍尚未填写。'}</span>
+                  <span className={styles.metaLine}>
+                    <span className={styles.meta}>
+                      <Users aria-hidden="true" size={15} />
+                      {participationLabel(game.limit)}
+                    </span>
+                    <span className={styles.meta}>
+                      <Clock3 aria-hidden="true" size={15} />
+                      {formatGameRange(game)}
+                    </span>
                   </span>
-                  <p>{game.summary || '赛事介绍尚未填写。'}</p>
+                </div>
+                <span aria-hidden className={styles.tab}>
+                  <span className={styles.number}>{gameSerial(game.id)}</span>
+                  <ChevronRight size={18} />
                 </span>
-                <span className={styles.gameMeta}>
-                  <span>
-                    <Users size={15} />
-                    {participationLabel(game.limit)}
-                  </span>
-                  <span>
-                    <Clock3 size={15} />
-                    {formatGameRange(game)}
-                  </span>
-                </span>
-                <ChevronRight aria-hidden="true" className={styles.rowArrow} size={18} />
               </Link>
-            </motion.article>
+            </li>
           ))}
-        </motion.section>
+        </ul>
       ) : (
-        <DataState description="调整关键词或状态筛选后重试。" title="没有符合条件的赛事" />
+        <DataState spot="scan-sheet" description="调整关键词或状态筛选后重试。" title="没有符合条件的赛事" />
       )}
 
-      {filteredGames.length > PAGE_SIZE ? (
-        <nav aria-label="赛事分页" className={styles.pagination}>
-          <button aria-label="上一页" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} type="button">
-            <ChevronLeft size={17} />
-          </button>
-          <span>
-            第 {safePage} / {pageCount} 页
-          </span>
-          <button
-            aria-label="下一页"
-            disabled={safePage >= pageCount}
-            onClick={() => setPage(safePage + 1)}
-            type="button"
-          >
-            <ChevronRight size={17} />
-          </button>
-        </nav>
-      ) : null}
-    </div>
+      <PaginationBar onPageChange={setPage} page={safePage} pageCount={pageCount} />
+    </PageShell>
   )
 }

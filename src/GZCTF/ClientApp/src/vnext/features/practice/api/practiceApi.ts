@@ -88,6 +88,18 @@ export interface ExerciseCatalogPageDto {
   tags: string[]
 }
 
+/** 带 HTTP 状态的请求错误，页面据此区分“需要登录”和“服务暂不可用”。 */
+export class PracticeRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'PracticeRequestError'
+  }
+}
+
+export function isUnauthorized(error: unknown) {
+  return error instanceof PracticeRequestError && error.status === 401
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   const body = await response.json().catch(() => null) as T | { message?: string; title?: string } | null
@@ -95,7 +107,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     const detail = body && typeof body === 'object' && ('message' in body || 'title' in body)
       ? body.message || body.title
       : null
-    throw new Error(detail || `Request failed with status ${response.status}`)
+    throw new PracticeRequestError(detail || `Request failed with status ${response.status}`, response.status)
   }
   return body as T
 }
@@ -115,6 +127,7 @@ export function useExercisePage(filter: string, page: number, pageSize: number) 
   const url = `${BASE}/page?${params}`
   return useSWR<ExerciseCatalogPageDto>(url, () => requestJson<ExerciseCatalogPageDto>(url), {
     revalidateOnFocus: false,
+    shouldRetryOnError: (error) => !isUnauthorized(error),
   })
 }
 

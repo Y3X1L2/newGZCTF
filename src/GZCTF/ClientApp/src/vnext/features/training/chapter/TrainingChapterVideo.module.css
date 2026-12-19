@@ -1,0 +1,32 @@
+.videoSection {
+  min-width: 0;
+  scroll-margin-top: calc(var(--yn-context-height) + var(--yn-space-4));
+}
+.videoPlayer,
+.videoFrame,
+.embedded {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 0;
+  border-radius: var(--yn-radius-md);
+}
+.videoPlayer,
+.videoFrame {
+  background: var(--yn-color-surface-strong);
+}
+.externalVideo {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: var(--yn-space-3);
+  padding: var(--yn-space-3);
+  border: 1px solid var(--yn-color-border);
+  border-radius: var(--yn-radius-md);
+  overflow-wrap: anywhere;
+}
+.videoUrl {
+  display: block;
+  color: var(--yn-color-muted);
+  font-family: var(--yn-font-mono);
+}

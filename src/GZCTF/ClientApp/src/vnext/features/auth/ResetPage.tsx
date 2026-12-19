@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useConfig } from '@Hooks/useConfig'
 import { PasswordField } from '../../shared/FormControls'
+import { ActionButton } from '../../shared/Interaction'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
-import { AuthForm, AuthSubmitButton, AuthTextLink } from './AuthForm'
+import { AuthForm, AuthTextLink } from './AuthForm'
 import { AuthMessage, AuthPanel } from './AuthShell'
 import { authApi } from './api/authApi'
 import {
@@ -49,7 +50,6 @@ export function ResetPage() {
     return (
       <AuthPanel
         description="该密码重置链接缺少必要参数、格式不正确或已被邮件客户端截断。"
-        eyebrow="INVALID RESET LINK"
         footer={<AuthTextLink to="/account/recovery">重新申请找回</AuthTextLink>}
         title="链接不可用"
       >
@@ -61,7 +61,6 @@ export function ResetPage() {
   return (
     <AuthPanel
       description={`正在为 ${maskEmail(email) ?? '当前账户'} 设置新密码。`}
-      eyebrow="RESET PASSWORD"
       footer={<AuthTextLink to="/account/login">返回登录</AuthTextLink>}
       title="设置新密码"
     >
@@ -85,10 +84,9 @@ export function ResetPage() {
           required
           value={confirmation}
         />
-        <AuthSubmitButton pending={action.pending}>
-          <KeyRound aria-hidden="true" size={17} />
+        <ActionButton icon={<KeyRound aria-hidden="true" size={17} />} loading={action.pending} shape="pill" tone="primary" type="submit">
           更新密码
-        </AuthSubmitButton>
+        </ActionButton>
       </AuthForm>
     </AuthPanel>
   )

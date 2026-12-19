@@ -1,0 +1,36 @@
+.choice {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-sm);
+  background: var(--yn-color-surface);
+  color: var(--yn-color-text);
+  cursor: pointer;
+}
+.choice:focus-visible { outline: 2px solid var(--yn-color-focus); outline-offset: 3px; }
+.choice:checked { background: currentColor; border-color: currentColor; }
+.choice[type='radio'] { border-radius: 50%; }
+.choice:checked::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  border: solid var(--yn-color-surface);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.choice[type='radio']:checked::after {
+  width: 8px;
+  height: 8px;
+  background: var(--yn-color-surface);
+  border-radius: 50%;
+  transform: none;
+}
+.choice:disabled { opacity: .55; cursor: default; }
+@media (forced-colors: active) {
+  .choice { appearance: auto; }
+  .choice:checked::after { content: none; }
+}

@@ -1,8 +1,9 @@
 import { Mail } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { TextField } from '../../shared/FormControls'
+import { ActionButton } from '../../shared/Interaction'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
-import { AuthForm, AuthSubmitButton, AuthTextLink } from './AuthForm'
+import { AuthForm, AuthTextLink } from './AuthForm'
 import { AuthMessage, AuthPanel } from './AuthShell'
 import { authApi } from './api/authApi'
 import { CaptchaField, CaptchaHandle } from './CaptchaField'
@@ -38,7 +39,6 @@ export function RecoveryPage() {
     return (
       <AuthPanel
         description="当前平台未启用邮件找回，请联系管理员重置账户密码。"
-        eyebrow="RECOVERY UNAVAILABLE"
         footer={<AuthTextLink to="/account/login">返回登录</AuthTextLink>}
         title="无法自助找回"
       >
@@ -49,7 +49,6 @@ export function RecoveryPage() {
 
   return (
     <AuthPanel
-      eyebrow="PASSWORD RECOVERY"
       footer={<AuthTextLink to="/account/login">返回登录</AuthTextLink>}
       title="找回密码"
     >
@@ -71,10 +70,9 @@ export function RecoveryPage() {
               value={email}
             />
             <CaptchaField action="recovery" disabled={action.pending} ref={captchaRef} />
-            <AuthSubmitButton pending={action.pending}>
-              <Mail aria-hidden="true" size={17} />
+            <ActionButton icon={<Mail aria-hidden="true" size={17} />} loading={action.pending} shape="pill" tone="primary" type="submit">
               发送重置邮件
-            </AuthSubmitButton>
+            </ActionButton>
           </AuthForm>
         </>
       )}

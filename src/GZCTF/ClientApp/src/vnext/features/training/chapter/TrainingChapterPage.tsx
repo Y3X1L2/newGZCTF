@@ -1,144 +1,153 @@
-import { ArrowLeft, ArrowRight, BookOpen, FlaskConical } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { MotionConfig } from 'motion/react'
+import { memo, useEffect, useRef } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { MarkdownContent } from '../../../shared/MarkdownContent'
-import { DataState, StatusPill } from '../../../shared/Primitives'
+import { DataState, MarkdownContent, PageShell } from '../../../shared'
+import { useBookPageReady } from '../useBookPageReady'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
 import { TrainingChapterCompletionPanel } from './TrainingChapterCompletionPanel'
-import { ChapterOutline, ChapterTree } from './TrainingChapterNavigation'
+import { TrainingChapterNavigation } from './TrainingChapterNavigation'
+import { TrainingChapterOutline } from './TrainingChapterOutline'
 import styles from './TrainingChapterPage.module.css'
 import { TrainingChapterTheoryPanel } from './TrainingChapterTheoryPanel'
 import { TrainingChapterVideo } from './TrainingChapterVideo'
-import { TrainingLabCard } from './TrainingLabCard'
+import { TrainingChapterLabs } from './TrainingChapterLabs'
+import { useChapterSections } from './useChapterSections'
 import { useTrainingChapterController } from './useTrainingChapterController'
+
+const LectureMarkdown = memo(MarkdownContent)
 
 export function TrainingChapterPage() {
   const { courseId, chapterId } = useParams()
-  const location = useLocation()
-  const courseNumber = Number(courseId)
-  const chapterNumber = Number(chapterId)
-  const controller = useTrainingChapterController(courseNumber, chapterNumber, location.hash)
-  useVNextPageTitle(controller.chapter?.title || '课程章节')
+  return <ChapterReader courseId={Number(courseId)} chapterId={Number(chapterId)} />
+}
 
-  if (!controller.validIds) {
-    return <DataState description="课程或章节编号不是有效数字。" title="章节参数错误" />
-  }
-  if (controller.loading) {
-    return <DataState loading title="章节加载中" />
-  }
-  if (!controller.course || !controller.chapter || !controller.progress) {
-    return <DataState description="章节不存在，或当前账户尚未获得课程学习权限。" title="无法打开章节" />
-  }
+function ChapterReader({ courseId, chapterId }: { courseId: number; chapterId: number }) {
+  const { hash, state } = useLocation()
+  const controller = useTrainingChapterController(courseId, chapterId)
+  const { course, chapter, progress, currentIndex, outline, challenges } = controller
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const lecture = useRef<HTMLDivElement>(null)
+  useVNextPageTitle(chapter?.title || '课程章节')
+  const ready = Boolean(chapter && course && progress)
+  useBookPageReady(ready)
+  const active = useChapterSections(lecture, outline, chapterId, ready)
+  useEffect(() => {
+    if (ready && !hash && state?.focusChapterHeading) headingRef.current?.focus({ preventScroll: true })
+  }, [ready, chapterId, hash, state])
 
-  const { course, chapter, progress } = controller
-
-  return (
-    <div className={styles.page}>
-      <div className={styles.learningLayout}>
-        <ChapterTree
-          chapters={controller.orderedChapters}
-          courseId={courseNumber}
-          courseTitle={course.title}
-          currentChapterId={chapterNumber}
-        />
-
-        <main className={styles.articleColumn}>
-          <header className={styles.chapterHeader}>
-            <span className={styles.chapterEyebrow}>
-              CHAPTER {String(Math.max(1, controller.currentIndex + 1)).padStart(2, '0')} /{' '}
-              {progress.completed ? 'COMPLETED' : 'LEARNING'}
-            </span>
-            <h1>{chapter.title || `章节 ${chapterNumber}`}</h1>
-            <p>{chapter.summary || '本章节暂未填写摘要，请按正文和学习任务完成本节内容。'}</p>
-            <div className={styles.chapterMeta}>
-              <span>
-                <BookOpen size={16} />
-                知识与实践
-              </span>
-              <span>
-                <FlaskConical size={16} />
-                {chapter.challenges?.length ?? 0} 个实验
-              </span>
-              <StatusPill tone={progress.completed ? 'success' : 'info'}>
-                {progress.completed ? '已完成' : '学习中'}
-              </StatusPill>
-            </div>
-          </header>
-
-          <TrainingChapterVideo chapter={chapter} />
-          <article className={styles.chapterArticle} id="chapter-content">
-            <MarkdownContent source={chapter.content || '暂无章节正文。'} />
-          </article>
-
-          {(chapter.challenges?.length ?? 0) > 0 ? (
-            <section className={styles.labSection} id="chapter-labs">
-              <header className={styles.sectionHeader}>
-                <div>
-                  <span>HANDS-ON LABS</span>
-                  <h2>章节实验</h2>
-                </div>
-                <StatusPill tone={progress.challengesSatisfied ? 'success' : 'info'}>
-                  {progress.solvedChallengeCount} / {progress.requiredChallengeCount || chapter.challenges?.length || 0}
-                </StatusPill>
-              </header>
-              <div className={styles.labList}>
-                {[...(chapter.challenges ?? [])]
-                  .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
-                  .map((challenge) => (
-                    <TrainingLabCard
-                      challenge={challenge}
-                      chapterId={chapterNumber}
-                      courseId={courseNumber}
-                      key={challenge.exerciseChallengeId}
-                      refreshProgress={controller.refreshProgress}
-                    />
-                  ))}
-              </div>
-            </section>
-          ) : null}
-
-          <TrainingChapterTheoryPanel
-            chapter={chapter}
-            chapterId={chapterNumber}
-            courseId={courseNumber}
-            progress={progress}
-          />
-          <TrainingChapterCompletionPanel
-            completing={controller.completing}
-            feedback={controller.completionFeedback}
-            onComplete={controller.completeChapter}
-            progress={progress}
-          />
-
-          <nav aria-label="前后章节" className={styles.chapterPagination}>
-            {controller.previousChapter?.id ? (
-              <Link to={`/training/courses/${courseNumber}/chapters/${controller.previousChapter.id}`}>
-                <ArrowLeft size={17} />
-                <span>
-                  <small>上一章</small>
-                  <strong>{controller.previousChapter.title}</strong>
-                </span>
-              </Link>
-            ) : (
-              <span />
-            )}
-            {controller.nextChapter?.id ? (
-              <Link to={`/training/courses/${courseNumber}/chapters/${controller.nextChapter.id}`}>
-                <span>
-                  <small>下一章</small>
-                  <strong>{controller.nextChapter.title}</strong>
-                </span>
-                <ArrowRight size={17} />
-              </Link>
-            ) : null}
-          </nav>
-        </main>
-
-        <ChapterOutline
-          completed={progress.completed}
-          items={controller.outline}
-          readPercent={chapter.readPercent ?? 0}
-        />
-      </div>
+  const unavailable = !controller.validIds ? (
+    <DataState description="课程或章节编号不是有效数字。" title="章节参数错误" />
+  ) : controller.loading ? (
+    <div className={styles.awaiting}>
+      <DataState loading title="章节加载中" />
     </div>
+  ) : (
+    <DataState description="章节不存在，或当前账户尚未获得课程学习权限。" title="无法打开章节" />
+  )
+  if (!course || !controller.validIds) return <PageShell>{unavailable}</PageShell>
+
+  const coursePath = `/training/courses/${courseId}`
+  return (
+    <PageShell>
+      <MotionConfig reducedMotion="user">
+        <div className={styles.workspace}>
+          <aside className={styles.chapters}>
+            <TrainingChapterNavigation
+              courseId={courseId}
+              currentChapterId={chapterId}
+              chapters={controller.orderedChapters}
+              drawerOutline={(onSelect) => (
+                <TrainingChapterOutline sections={outline} active={active} onSelect={onSelect} />
+              )}
+            />
+          </aside>
+          {chapter && progress ? (
+            <div
+              className={styles.lecture}
+              data-sheet={chapterId}
+              data-index={currentIndex}
+              ref={lecture}
+              key={chapterId}
+            >
+              <span className={styles.fold} aria-hidden data-book-fold="" />
+              <header className={styles.heading}>
+                <nav aria-label="课程位置" className={styles.byline}>
+                  <Link className={styles.courseLink} to={coursePath}>
+                    返回《{course.title || '课程'}》
+                  </Link>
+                  {currentIndex >= 0 && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span>第 {currentIndex + 1} 章</span>
+                    </>
+                  )}
+                </nav>
+                <h1 className={styles.title} ref={headingRef} tabIndex={-1}>
+                  {chapter.title || `章节 ${chapterId}`}
+                </h1>
+              </header>
+              <TrainingChapterVideo chapter={chapter} />
+              {chapter.content && (
+                <article aria-label="章节正文" id="chapter-content" className={styles.article}>
+                  <LectureMarkdown source={chapter.content} />
+                </article>
+              )}
+              {challenges.length > 0 && (
+                <TrainingChapterLabs
+                  challenges={challenges}
+                  chapterId={chapterId}
+                  courseId={courseId}
+                  refreshProgress={controller.refreshProgress}
+                />
+              )}
+              <TrainingChapterTheoryPanel
+                chapter={chapter}
+                chapterId={chapterId}
+                courseId={courseId}
+                progress={progress}
+              />
+              <TrainingChapterCompletionPanel
+                courseId={courseId}
+                chapterId={chapterId}
+                refreshProgress={controller.refreshProgress}
+                progress={progress}
+              />
+              <nav aria-label="前后章节" className={styles.pagination}>
+                {controller.previousChapter?.id && (
+                  <Link
+                    className={styles.previous}
+                    state={{ focusChapterHeading: true }}
+                    to={`${coursePath}/chapters/${controller.previousChapter.id}`}
+                  >
+                    <ArrowLeft aria-hidden size={16} /> 上一章 · {controller.previousChapter.title}
+                  </Link>
+                )}
+                {controller.nextChapter?.id ? (
+                  <Link
+                    className={styles.next}
+                    state={{ focusChapterHeading: true }}
+                    to={`${coursePath}/chapters/${controller.nextChapter.id}`}
+                  >
+                    下一章 · {controller.nextChapter.title}
+                    <ArrowRight aria-hidden size={16} />
+                  </Link>
+                ) : (
+                  <Link className={styles.next} to={coursePath}>
+                    返回课程大纲
+                    <ArrowRight aria-hidden size={16} />
+                  </Link>
+                )}
+              </nav>
+            </div>
+          ) : (
+            unavailable
+          )}
+          <aside className={styles.sections} data-book-sections="" aria-hidden={outline.length === 0 || undefined}>
+            <TrainingChapterOutline sections={outline} active={active} />
+          </aside>
+        </div>
+      </MotionConfig>
+    </PageShell>
   )
 }

@@ -1,33 +1,26 @@
-import { Eye, Plus, RefreshCw, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router'
-import { ChallengeCategory, ChallengeInfoModel, ChallengeType, GameType } from '@Api'
-import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../../shared/Interaction'
-import { DataState } from '../../../../shared/Primitives'
+import { Pencil, Plus, RefreshCw } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router'
+import { ChallengeCategory, ChallengeInfoModel, ChallengeType } from '@Api'
+import { hasGameSection } from '../gameSections'
+import { FilterBar, IconButton, ActionButton, DataState, InlineFeedback, PageShell, VNextConfirmDialog, PopoverSelect, SearchInput } from '../../../../shared'
+import { TableIdentity } from '../../shared/TableIdentity'
 import { errorMessage } from '../../../../shared/errors'
 import { useVNextPageTitle } from '../../../../shared/useVNextPageTitle'
 import { gameAdminApi } from '../../api'
-import { useAdminImages } from '../../images/useAdminImages'
 import {
   AdminDataColumn,
   AdminPageHeader,
   DataTable,
-  FilterToolbar,
-  MetricItem,
-  MetricStrip,
   PaginationBar,
   StatusBadge,
-  ToolbarGroup,
 } from '../../shared/AdminWorkbench'
 import { formatAdminDate } from '../../shared/adminFormat'
-import { useAdminQueryState } from '../../shared/useAdminQueryState'
+import { useAdminListNavigation } from '../../shared/useAdminListNavigation'
+import { useAdminLocalPage, useAdminQueryState } from '../../shared/useAdminQueryState'
+import { GameReadError } from '../GameReadError'
 import type { GameAdminOutletContext } from '../GameAdminShell'
-import {
-  challengeCategoryLabel,
-  challengeEnvironmentLabel,
-  challengeTypeLabel,
-  isContainerChallenge,
-} from '../gamePresentation'
+import { challengeCategoryLabel, challengeCategoryOptions, challengeTypeOptions, challengeEnvironmentLabel, challengeTypeLabel } from '../../questions/challengeOptions'
 import { useAdminGameChallenges } from '../useAdminGames'
 import { ChallengeCreateDialog } from './ChallengeCreateDialog'
 import styles from './AdminGameChallengesPage.module.css'
@@ -39,58 +32,35 @@ function challengeSearchText(challenge: ChallengeInfoModel) {
 }
 
 export function AdminGameChallengesPage() {
-  const navigate = useNavigate()
   const { game } = useOutletContext<GameAdminOutletContext>()
   const gameId = game.id as number
   const queryState = useAdminQueryState(PAGE_SIZE)
-  const [query, setQuery] = useState(queryState.params.get('q') ?? '')
+  const list = useAdminListNavigation('challenges', queryState.getSearch)
+  const openChallenge = (id?: number) => {
+    if (id) list.open(`/admin/games/${gameId}/challenges/${id}`, id)
+  }
   const [createOpen, setCreateOpen] = useState(false)
   const [flushOpen, setFlushOpen] = useState(false)
   const [pendingIds, setPendingIds] = useState<Set<number>>(() => new Set())
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
-  const challengesRequest = useAdminGameChallenges(gameId)
-  const imagesRequest = useAdminImages({})
+  const ctf = hasGameSection(game.gameType, 'challenges')
+  const challengesRequest = useAdminGameChallenges(ctf ? gameId : 0)
   const category = queryState.params.get('category') as ChallengeCategory | null
   const type = queryState.params.get('type') as ChallengeType | null
   const enabled = queryState.params.get('enabled')
 
   useVNextPageTitle(`${game.title} · CTF 题目`)
 
-  useEffect(() => setQuery(queryState.params.get('q') ?? ''), [queryState.params])
-  useEffect(() => {
-    const current = queryState.params.get('q') ?? ''
-    if (query.trim() === current) return undefined
-    const timer = window.setTimeout(() => queryState.update({ q: query.trim() || null }, { replace: true }), 250)
-    return () => window.clearTimeout(timer)
-  }, [query, queryState])
-
   const filtered = useMemo(() => {
-    const keyword = (queryState.params.get('q') ?? '').toLocaleLowerCase('zh-CN')
-    return (challengesRequest.challenges ?? []).filter((challenge) =>
+    const keyword = (queryState.params.get('q') ?? '').trim().toLocaleLowerCase('zh-CN')
+    return challengesRequest.challenges?.filter((challenge) =>
       (!keyword || challengeSearchText(challenge).includes(keyword)) &&
       (!category || challenge.category === category) &&
       (!type || challenge.type === type) &&
       (!enabled || challenge.isEnabled === (enabled === 'true'))
     )
   }, [category, challengesRequest.challenges, enabled, queryState.params, type])
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const page = Math.min(queryState.page, pageCount)
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  useEffect(() => {
-    if (queryState.page <= pageCount) return
-    queryState.update({ page: pageCount <= 1 ? null : pageCount }, { replace: true, resetPage: false })
-  }, [pageCount, queryState])
-
-  const metrics = useMemo(() => {
-    const source = challengesRequest.challenges ?? []
-    return {
-      total: source.length,
-      enabled: source.filter((challenge) => challenge.isEnabled).length,
-      containers: source.filter((challenge) => isContainerChallenge(challenge.type)).length,
-      attachments: source.filter((challenge) => !isContainerChallenge(challenge.type)).length,
-    }
-  }, [challengesRequest.challenges])
+  const { page, pageCount, rows } = useAdminLocalPage(filtered, queryState, PAGE_SIZE)
 
   const toggle = async (challenge: ChallengeInfoModel) => {
     if (!challenge.id || pendingIds.has(challenge.id)) return
@@ -128,20 +98,21 @@ export function AdminGameChallengesPage() {
       id: 'challenge',
       header: '题目',
       width: 'wide',
-      render: (challenge) => <div className={styles.identity}><strong>{challenge.title}</strong><small>#{challenge.id ?? '—'} · {challengeCategoryLabel(challenge.category)}</small></div>,
+      render: (challenge) => <TableIdentity title={challenge.title}
+        detail={`#${challenge.id ?? '—'} · ${challengeCategoryLabel(challenge.category)}`} />,
     },
-    { id: 'type', header: '类型', width: 'medium', render: (challenge) => challengeTypeLabel(challenge.type) },
+    { id: 'type', header: '类型', width: 'medium', visibility: 'tablet', render: (challenge) => challengeTypeLabel(challenge.type) },
     { id: 'environment', header: '环境', width: 'medium', visibility: 'desktop', render: (challenge) => challengeEnvironmentLabel(challenge.environment) },
-    { id: 'score', header: '当前分值', width: 'compact', render: (challenge) => <span className={styles.mono}>{challenge.score ?? challenge.originalScore ?? '—'}</span> },
+    { id: 'score', header: '当前分值', width: 'compact', visibility: 'tablet', render: (challenge) => <span className={styles.mono}>{challenge.score ?? challenge.originalScore ?? '—'}</span> },
     { id: 'deadline', header: '截止时间', width: 'medium', visibility: 'wide', render: (challenge) => formatAdminDate(challenge.deadlineUtc, false) },
     {
       id: 'status',
       header: '状态',
       width: 'compact',
       render: (challenge) => (
-        <button className={styles.statusButton} disabled={!challenge.id || pendingIds.has(challenge.id)} onClick={() => void toggle(challenge)} type="button">
+        <ActionButton tone="ghost" size="sm" aria-pressed={Boolean(challenge.isEnabled)} disabled={!challenge.id || pendingIds.has(challenge.id)} onClick={() => void toggle(challenge)} type="button">
           <StatusBadge pulse={Boolean(challenge.id && pendingIds.has(challenge.id))} tone={challenge.isEnabled ? 'success' : 'neutral'}>{challenge.isEnabled ? '已启用' : '未启用'}</StatusBadge>
-        </button>
+        </ActionButton>
       ),
     },
     {
@@ -149,16 +120,20 @@ export function AdminGameChallengesPage() {
       header: '操作',
       width: 'compact',
       align: 'right',
-      render: (challenge) => <button aria-label={`编辑 ${challenge.title}`} className={styles.iconButton} onClick={() => navigate(`/admin/games/${gameId}/challenges/${challenge.id}`)} type="button"><Eye size={16} /></button>,
+      render: (challenge) => <IconButton label={`编辑 ${challenge.title}`} size="sm" shape="rounded" tone="ghost" onClick={() => openChallenge(challenge.id)}><Pencil size={16} /></IconButton>,
     },
   ]
 
-  if (game.gameType !== GameType.Jeopardy && game.gameType !== GameType.Mixed) {
+  if (!ctf) {
     return <DataState description="当前赛制不使用 CTF 题目管理。" title="CTF 题目不可用" />
   }
 
+  if (challengesRequest.error) {
+    return <GameReadError title="题目管理" error={challengesRequest.error} retry={() => challengesRequest.mutate()} />
+  }
+
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
         actions={
           <>
@@ -166,28 +141,51 @@ export function AdminGameChallengesPage() {
             <ActionButton icon={<RefreshCw size={16} />} onClick={() => setFlushOpen(true)} type="button">刷新积分榜</ActionButton>
           </>
         }
-        eyebrow="CTF CHALLENGES"
         title="题目管理"
       />
-      <MetricStrip>
-        <MetricItem detail="当前比赛" label="题目总数" value={metrics.total} />
-        <MetricItem detail="选手可见" label="已启用" tone={metrics.enabled ? 'success' : 'neutral'} value={metrics.enabled} />
-        <MetricItem detail="Docker / Windows" label="容器题" value={metrics.containers} />
-        <MetricItem detail="静态 / 动态" label="附件题" value={metrics.attachments} />
-      </MetricStrip>
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}><Search aria-hidden="true" size={16} /><input aria-label="搜索题目" onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、分类或编号" type="search" value={query} /></label>
-          <select aria-label="筛选题目分类" onChange={(event) => queryState.update({ category: event.currentTarget.value || null })} value={category ?? ''}><option value="">全部分类</option>{Object.values(ChallengeCategory).map((value) => <option key={value} value={value}>{value}</option>)}</select>
-          <select aria-label="筛选题目类型" onChange={(event) => queryState.update({ type: event.currentTarget.value || null })} value={type ?? ''}><option value="">全部类型</option>{Object.values(ChallengeType).map((value) => <option key={value} value={value}>{challengeTypeLabel(value)}</option>)}</select>
-          <select aria-label="筛选启用状态" onChange={(event) => queryState.update({ enabled: event.currentTarget.value || null })} value={enabled ?? ''}><option value="">全部状态</option><option value="true">已启用</option><option value="false">未启用</option></select>
-        </ToolbarGroup>
-      </FilterToolbar>
+      <FilterBar layout="search">
+        <SearchInput shape="rounded" label="搜索题目" onValueChange={q => queryState.update({ q }, { replace: true })} placeholder="名称、分类或编号" value={queryState.params.get('q') ?? ''} />
+        <PopoverSelect
+          shape="rounded" label="筛选题目分类" value={category ?? ''} onChange={category => queryState.update({ category })}
+          options={[{ value: '', label: '全部分类' }, ...challengeCategoryOptions]}
+        />
+        <PopoverSelect
+          shape="rounded" label="筛选题目类型" value={type ?? ''} onChange={type => queryState.update({ type })}
+          options={[{ value: '', label: '全部类型' }, ...challengeTypeOptions]}
+        />
+        <PopoverSelect
+          shape="rounded" label="筛选启用状态" value={enabled ?? ''} onChange={enabled => queryState.update({ enabled })}
+          options={[{ value: '', label: '全部状态' }, { value: 'true', label: '已启用' }, { value: 'false', label: '未启用' }]}
+        />
+      </FilterBar>
       {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      {challengesRequest.error ? <InlineFeedback tone="danger">{errorMessage(challengesRequest.error, '题目列表加载失败。')}</InlineFeedback> : null}
-      {challengesRequest.isLoading ? <DataState description="正在读取比赛题目。" loading title="题目列表加载中" /> : <><DataTable caption="CTF 题目管理列表" columns={columns} emptyDescription="当前条件下没有可展示的题目。" emptyTitle="没有匹配题目" onRowClick={(challenge) => navigate(`/admin/games/${gameId}/challenges/${challenge.id}`)} rowKey={(challenge) => challenge.id ?? challenge.title} rows={rows} /><PaginationBar onPageChange={queryState.setPage} page={page} pageCount={pageCount} total={filtered.length} /></>}
-      <ChallengeCreateDialog gameId={gameId} onClose={() => setCreateOpen(false)} onCreated={(challengeId) => { setCreateOpen(false); navigate(`/admin/games/${gameId}/challenges/${challengeId}`) }} open={createOpen} templates={imagesRequest.images ?? []} />
+      {challengesRequest.isLoading ? (
+        <DataState description="正在读取比赛题目。" loading title="题目列表加载中" />
+      ) : (
+        <div>
+          <DataTable
+            caption="CTF 题目管理列表"
+            columns={columns}
+            emptyDescription="当前条件下没有可展示的题目。"
+            emptyTitle="没有匹配题目"
+            onRowClick={challenge => openChallenge(challenge.id)}
+            rowRef={challenge => list.rowRef(challenge.id)}
+            rowKey={challenge => challenge.id ?? challenge.title}
+            rows={rows}
+          />
+          <PaginationBar onPageChange={queryState.setPage} page={page} pageCount={pageCount} total={filtered?.length ?? 0} />
+        </div>
+      )}
+      <ChallengeCreateDialog
+        gameId={gameId}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={challengeId => {
+          setCreateOpen(false)
+          openChallenge(challengeId)
+        }}
+      />
       <VNextConfirmDialog message="下次打开积分榜时将重新计算排名。" onClose={() => setFlushOpen(false)} onConfirm={flush} open={flushOpen} title="刷新积分榜缓存？" />
-    </div>
+    </PageShell>
   )
 }

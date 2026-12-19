@@ -1,58 +1,51 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
+import useSWR from 'swr'
 import { errorMessage } from '../../../shared/errors'
-import { AwdpAdminSnapshot, AwdpInstance } from '../../awdp/awdpDomain'
+import { awdpPhase, type AwdpInstance } from '../../awdp/awdpDomain'
 import { useAwdpMonitor } from '../../awdp/useAwdpMonitor'
+import { recordTypes, useAwdpRecords } from './useAwdpRecords'
+import { useAwdpServices, useAwdpStatus } from './useAwdpSummary'
+import { useAdminSection } from '../shared/AdminSections'
 import { awdpAdminApi } from './api/awdpAdminApi'
 import { AwdpServiceDraft, toAwdpServiceWriteModel } from './awdpServiceForm'
 
 type Feedback = { tone: 'danger' | 'success'; message: string }
 type InstanceAction = 'recover' | 'reset'
+export const awdpTabs = [
+  { id: 'services', label: '服务配置' },
+  { id: 'runtime', label: '轮次与实例' },
+  { id: 'records', label: '比赛记录' },
+  { id: 'scoreboard', label: '积分榜' },
+] as const
+
+export const recordFilters = [
+  { value: 'records', label: '全部记录' },
+  ...recordTypes.map(({ id, label }) => ({ value: id, label })),
+] as const
+
+// 保留原有 ?tab=patches 和 ?tab=attacks 链接。
+const routes = [...awdpTabs, ...recordTypes]
 
 export function useAdminAwdpController(gameId: number) {
-  const [snapshot, setSnapshot] = useState<AwdpAdminSnapshot | null>(null)
-  const [images, setImages] = useState<Array<{ id: number; name: string; registryUrl: string }>>([])
-  const [error, setError] = useState<unknown>(null)
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [operation, setOperation] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
-  const requestRef = useRef(0)
-
-  const load = useCallback(
-    async (initial = false) => {
-      const requestId = ++requestRef.current
-      if (initial) setLoading(true)
-      else setRefreshing(true)
-      try {
-        const next = await awdpAdminApi.snapshot(gameId)
-        if (requestRef.current !== requestId) return
-        setSnapshot(next)
-        setError(null)
-      } catch (requestError) {
-        if (requestRef.current === requestId) setError(requestError)
-      } finally {
-        if (requestRef.current === requestId) {
-          setLoading(false)
-          setRefreshing(false)
-        }
-      }
-    },
-    [gameId]
-  )
-
-  useEffect(() => {
-    void load(true)
-    void awdpAdminApi.readyDockerImages().then(setImages, () => setImages([]))
-  }, [load])
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load(false)
-    }, 30_000)
-    return () => window.clearInterval(timer)
-  }, [load])
-
-  const monitorState = useAwdpMonitor(gameId, gameId > 0, () => void load(false))
+  const status = useAwdpStatus(gameId)
+  const phase = awdpPhase(status.data?.status ?? null)
+  const running = phase === 'attack' || phase === 'patch'
+  const { section: route, select } = useAdminSection(routes, running ? 'runtime' : phase === 'finished' ? 'scoreboard' : 'services')
+  const section = awdpTabs.find(tab => tab.id === route)?.id ?? 'records'
+  const recordFilter = recordFilters.find(item => item.value === route)?.value
+  const selectRecord = (value: string) => select(recordTypes.find(item => item.id === value)?.id ?? 'records')
+  const active = gameId && !status.isLoading ? section : null
+  const services = useAwdpServices(active === 'services' ? gameId : 0)
+  const runtime = useSWR(active === 'runtime' ? ['awdp:runtime', gameId] : null, () => awdpAdminApi.runtime(gameId), { refreshInterval: 30_000 })
+  const records = useAwdpRecords(gameId, active ? recordFilter : undefined)
+  const scoreboard = useSWR(active === 'scoreboard' ? ['awdp:scoreboard', gameId] : null, () => awdpAdminApi.scoreboard(gameId))
+  const current = { services, runtime, records, scoreboard }[section]
+  const refresh = useCallback(async () => {
+    await Promise.allSettled([status.mutate(), current.mutate()])
+  }, [status.mutate, current.mutate])
+  const monitorState = useAwdpMonitor(gameId, Boolean(gameId) && phase !== 'finished', refresh)
 
   const run = useCallback(
     async (key: string, action: () => Promise<void>, success: string) => {
@@ -61,7 +54,7 @@ export function useAdminAwdpController(gameId: number) {
       try {
         await action()
         setFeedback({ tone: 'success', message: success })
-        await load(false)
+        await refresh()
         return true
       } catch (requestError) {
         setFeedback({ tone: 'danger', message: errorMessage(requestError, 'AWDP 管理操作失败。') })
@@ -70,7 +63,7 @@ export function useAdminAwdpController(gameId: number) {
         setOperation(null)
       }
     },
-    [load]
+    [refresh]
   )
 
   const saveService = useCallback(
@@ -122,18 +115,8 @@ export function useAdminAwdpController(gameId: number) {
   )
 
   return {
-    snapshot,
-    images,
-    error,
-    loading,
-    refreshing,
-    operation,
-    feedback,
-    monitorState,
-    refresh: () => load(false),
-    saveService,
-    deleteService,
-    setRunning,
-    runInstanceAction,
+    status, running, section, select, current, services, runtime, recordFilter, selectRecord, records, scoreboard,
+    refreshing: status.isValidating || current.isValidating,
+    operation, feedback, monitorState, refresh, saveService, deleteService, setRunning, runInstanceAction,
   }
 }

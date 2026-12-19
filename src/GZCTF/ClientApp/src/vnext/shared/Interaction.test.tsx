@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { ActionButton, VNextConfirmDialog, VNextDrawer } from './Interaction'
+import { ActionButton, RefreshButton, VNextConfirmDialog, VNextDrawer } from './Interaction'
 
 describe('ActionButton', () => {
   it('locks an asynchronous action until it settles and preserves its accessible name', async () => {
@@ -53,6 +53,66 @@ describe('ActionButton', () => {
   })
 })
 
+describe('RefreshButton', () => {
+  // 没有 AnimationEvent 构造器时，React 在 jsdom 中监听带前缀的事件。
+  const finishTurn = (arrow: Element) => fireEvent(arrow, new Event(
+    'AnimationEvent' in window ? 'animationiteration' : 'webkitAnimationIteration', { bubbles: true }
+  ))
+
+  it('快速请求立即解锁，箭头独立转完，文案和焦点保持不变', async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    render(<RefreshButton label="刷新总览" onRefresh={refresh} />)
+    const button = screen.getByRole('button', { name: '刷新总览' })
+    const arrow = button.firstElementChild!
+    button.focus()
+    await act(async () => fireEvent.click(button))
+    expect(button).not.toHaveAttribute('aria-busy')
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(button).toHaveAttribute('data-refreshing')
+    expect(button).toHaveAccessibleName('刷新总览')
+    expect(button.firstElementChild).toBe(arrow)
+    expect(button).toHaveFocus()
+    await act(async () => fireEvent.click(button))
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledWith()
+    finishTurn(arrow)
+    expect(button).not.toHaveAttribute('data-refreshing')
+  })
+
+  it('旋转期间启用减少动效时，反馈不会一直停留', () => {
+    const media = new EventTarget() as MediaQueryList
+    const preference = vi.spyOn(window, 'matchMedia').mockReturnValue(media)
+    try {
+      render(<RefreshButton onRefresh={vi.fn()} />)
+      const button = screen.getByRole('button', { name: '刷新' })
+      fireEvent.click(button)
+      expect(button).toHaveAttribute('data-refreshing')
+      act(() => { media.dispatchEvent(new Event('change')) })
+      expect(button).not.toHaveAttribute('data-refreshing')
+    } finally {
+      preference.mockRestore()
+    }
+  })
+
+  it('图标按钮仅在请求期间拦截重复提交，失败立即显示并允许重试', async () => {
+    let reject!: () => void
+    const refresh = vi.fn().mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+    render(<RefreshButton iconOnly onRefresh={refresh} />)
+    const button = screen.getByRole('button', { name: '刷新' })
+    fireEvent.click(button)
+    finishTurn(button.firstElementChild!)
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+    expect(refresh).toHaveBeenCalledOnce()
+    await act(async () => reject())
+    expect(button).not.toHaveAttribute('aria-busy')
+    expect(screen.getByRole('alert')).toBeVisible()
+    fireEvent.click(button)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 function DrawerHarness({ side = 'right' }: { side?: 'left' | 'right' }) {
   const [open, setOpen] = useState(false)
   return (
@@ -68,6 +128,18 @@ function DrawerHarness({ side = 'right' }: { side?: 'left' | 'right' }) {
 }
 
 describe('VNextConfirmDialog', () => {
+  it('keeps the confirmation open on failure and allows retry', async () => {
+    const onClose = vi.fn()
+    const onConfirm = vi.fn().mockRejectedValueOnce(new Error('保存失败')).mockResolvedValueOnce(true)
+    render(<VNextConfirmDialog open title="归档" message="确认归档？" onClose={onClose} onConfirm={onConfirm} />)
+    const confirm = screen.getByRole('button', { name: '确认' })
+    fireEvent.click(confirm)
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存失败')
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  })
+
   it('requires exact confirmation text before invoking the action', async () => {
     const onConfirm = vi.fn()
     const user = userEvent.setup()
@@ -92,6 +164,19 @@ describe('VNextConfirmDialog', () => {
 })
 
 describe('VNextDrawer', () => {
+  it('leaves the drawer open when a nested modal is cancelled', () => {
+    const close = vi.fn()
+    render(
+      <VNextDrawer open title="学员组" onClose={vi.fn()}>
+        <VNextConfirmDialog open title="移除" message="确认移除？" onClose={close} onConfirm={vi.fn()} />
+      </VNextDrawer>
+    )
+    const drawer = screen.getByRole('dialog', { name: '学员组' })
+    fireEvent(screen.getByRole('dialog', { name: '移除' }), new Event('cancel', { cancelable: true }))
+    expect(close).toHaveBeenCalledOnce()
+    expect(drawer.className).not.toMatch(/drawerClosing/)
+  })
+
   it.each(['left', 'right'] as const)('animates and restores focus for a %s drawer', async (side) => {
     const user = userEvent.setup()
     render(<DrawerHarness side={side} />)

@@ -1,0 +1,44 @@
+.dialog {
+  --dossier-inset: clamp(18px, 3.5vw, 32px);
+  --dialog-width: min(680px, 92vw);
+  --dialog-height: 86dvh;
+  --dialog-heading-padding: var(--yn-space-5) var(--dossier-inset);
+  --dialog-heading-align: center;
+  --dialog-heading-flex: 1 1 auto;
+  --dialog-heading-border: 1px solid var(--yn-color-border-strong);
+  --dialog-heading-background:
+    linear-gradient(to top, transparent 3px, var(--yn-color-text-secondary) 3px 5px, transparent 5px),
+    var(--yn-color-surface-muted);
+  --dialog-body-padding: 0;
+  max-width: var(--dialog-width);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.6vw, 18px);
+}
+.title {
+  min-width: 0;
+  max-height: 22dvh;
+  overflow: auto;
+  font: 400 clamp(23px, 2.5vw, 32px) / 1.25 var(--yn-font-serif);
+  overflow-wrap: anywhere;
+}
+.postage {
+  display: inline-grid;
+  flex: none;
+  min-width: 3.2ch;
+  padding: 4px 8px;
+  place-items: center;
+  border: 1px dashed var(--yn-color-border-strong);
+  outline: 1px solid var(--yn-color-border);
+  outline-offset: -4px;
+  background: var(--yn-color-surface);
+  color: var(--yn-color-text);
+  font: 600 clamp(18px, 2vw, 25px) / 1.34 var(--yn-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  .dialog { --dialog-heading-padding: 18px 12px; --dialog-heading-gap: 8px; }
+  .heading { gap: 8px; }
+}

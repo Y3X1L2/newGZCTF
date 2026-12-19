@@ -1,137 +1,140 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import { ImageType, OSType } from '@Api'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../shared/Interaction'
-import { errorMessage } from '../../../shared/errors'
+import {
+  ActionButton,
+  DataState,
+  InlineFeedback,
+  NumericField,
+  PasswordField,
+  TextField,
+  ToggleField,
+  VNextDialog,
+} from '../../../shared'
 import { imageTemplateAdminApi, type ImageTemplateSummary } from '../api'
-import styles from './AdminImagesPage.module.css'
+import layout from '../shared/EditorLayout.module.css'
+import { useAdminSubmission } from '../shared/useAdminSubmission'
 
 export function ImageRemoteAccessDialog({
   template,
   onClose,
 }: {
-  template: ImageTemplateSummary | null
+  template: ImageTemplateSummary
   onClose: () => void
 }) {
-  const request = useSWR(template ? ['image-remote-access', template.id] : null, () =>
-    imageTemplateAdminApi.remoteAccess(template!.id)
-  )
-  const [enabled, setEnabled] = useState(false)
-  const [username, setUsername] = useState('')
+  const request = useSWR(['image-remote-access', template.id], () => imageTemplateAdminApi.remoteAccess(template.id), {
+    revalidateOnFocus: false,
+  })
+  const { saving, failure, submit } = useAdminSubmission()
+  const [enabledDraft, setEnabled] = useState<boolean>()
+  const [usernameDraft, setUsername] = useState<string>()
+  const [portDraft, setPort] = useState<string>()
   const [credential, setCredential] = useState('')
   const [clearCredential, setClearCredential] = useState(false)
-  const [port, setPort] = useState(22)
-  const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<unknown>(null)
-
-  useEffect(() => {
-    if (!request.data) return
-    setEnabled(request.data.enabled)
-    setUsername(request.data.username ?? '')
-    setCredential('')
-    setClearCredential(false)
-    setPort(
-      template?.osType === OSType.Windows && !request.data.enabled && !request.data.hasCredential
-        ? 3389
-        : request.data.port
-    )
-  }, [request.data, template?.osType])
-
-  const protocol =
-    template?.imageType === ImageType.Docker ? 'containerTerminal' : template?.osType === OSType.Windows ? 'rdp' : 'ssh'
-  const validPort = Number.isInteger(port) && port >= 1 && port <= 65535
-  const needsCredential = enabled && protocol !== 'containerTerminal'
-  const missingCredential = needsCredential && !request.data?.hasCredential && !credential.trim()
+  const current = request.data
+  const windows = template.osType === OSType.Windows
+  const terminal = template.imageType === ImageType.Docker
+  const enabled = enabledDraft ?? current?.enabled ?? false
+  const username = usernameDraft ?? current?.username ?? ''
+  const port =
+    portDraft ?? String(windows && !current?.enabled && !current?.hasCredential ? 3389 : (current?.port ?? ''))
+  const validPort = Number.isInteger(Number(port)) && Number(port) >= 1 && Number(port) <= 65535
   const canSave =
-    !saving &&
-    !request.isLoading &&
-    (protocol === 'containerTerminal' || !enabled || validPort) &&
-    (!needsCredential || Boolean(username.trim())) &&
-    !missingCredential
+    current &&
+    !request.error &&
+    (terminal || !enabled || (validPort && username.trim() && (current.hasCredential || credential.trim())))
 
-  const save = async () => {
-    if (!template || !canSave) return
-    setSaving(true)
-    setFailure(null)
-    try {
-      await imageTemplateAdminApi.updateRemoteAccess(template.id, {
+  function save() {
+    if (!canSave || !current) return
+    return submit(async () => {
+      const updated = await imageTemplateAdminApi.updateRemoteAccess(template.id, {
         enabled,
-        protocol,
-        port: protocol === 'containerTerminal' ? 1 : port,
-        username: protocol === 'containerTerminal' ? null : username,
+        protocol: terminal ? 'containerTerminal' : windows ? 'rdp' : 'ssh',
+        port: terminal ? 1 : validPort ? Number(port) : current.port,
+        username: terminal ? null : username,
         credential: credential || null,
         clearCredential,
       })
+      await request.mutate(updated, false)
       onClose()
-    } catch (error) {
-      setFailure(error)
-    } finally {
-      setSaving(false)
-    }
+    }, '保存失败。')
   }
 
   return (
     <VNextDialog
-      eyebrow="REMOTE OPERATIONS"
+      open
+      title={'配置 ' + template.name + ' 的远程访问'}
+      onClose={onClose}
+      closeDisabled={saving}
       footer={
         <>
-          <ActionButton disabled={saving} onClick={onClose} type="button">
+          <ActionButton disabled={saving} onClick={onClose}>
             取消
           </ActionButton>
-          <ActionButton
-            disabled={!canSave}
-            onClick={() => save()}
-            tone="primary"
-            type="button"
-          >
+          <ActionButton disabled={!canSave} loading={saving} onClick={save} tone="primary">
             保存
           </ActionButton>
         </>
       }
-      onClose={onClose}
-      open={template !== null}
-      title={template ? `配置 ${template.name} 的远程访问` : '配置远程访问'}
     >
-      <div className={styles.remoteAccessForm}>
-        {request.error ? (
-          <InlineFeedback tone="danger">{errorMessage(request.error, '无法读取运维配置。')}</InlineFeedback>
-        ) : null}
-        {template?.imageType !== ImageType.Docker ? <InlineFeedback>设置会用于模板的新连接，已有环境也可能受影响。虚拟机内的账号和密码需单独修改。</InlineFeedback> : null}
-        <label>
-          <input checked={enabled} onChange={(event) => setEnabled(event.target.checked)} type="checkbox" />{' '}
-          启用远程访问
-        </label>
-        {enabled && protocol !== 'containerTerminal' ? (
-          <>
-            <label>
-              <span>端口</span>
-              <input
-                max={65535}
-                min={1}
-                onChange={(event) => setPort(Number(event.target.value))}
-                type="number"
-                value={port}
-              />
-            </label>
-            <label>
-              <span>用户名</span>
-              <input onChange={(event) => setUsername(event.target.value)} value={username} />
-            </label>
-            <label>
-              <span>{protocol === 'rdp' ? '密码' : '密码或私钥'}</span>
-              <input
-                onChange={(event) => setCredential(event.target.value)}
-                placeholder={request.data?.hasCredential ? '留空保持现有凭据' : '首次启用必须填写'}
-                type="password"
+      {request.error ? (
+        <DataState
+          error={request.error}
+          title="无法读取运维配置"
+          action={<ActionButton onClick={() => request.mutate()}>重试</ActionButton>}
+        />
+      ) : !current ? (
+        <DataState loading title="正在读取运维配置" />
+      ) : (
+        <div className={layout.stack}>
+          <ToggleField
+            checked={enabled}
+            label="启用远程访问"
+            disabled={saving}
+            onChange={setEnabled}
+            description={
+              terminal
+                ? '容器使用平台网页终端，无需保存镜像账号。'
+                : '设置可能影响已有环境。虚拟机内的账号和密码需单独修改。'
+            }
+          />
+          {enabled && !terminal && (
+            <>
+              <div className={layout.pair}>
+                <NumericField
+                  label="端口"
+                  required
+                  disabled={saving}
+                  onValueChange={setPort}
+                  value={port}
+                  error={validPort ? undefined : '请输入 1 至 65535 的整数。'}
+                />
+                <TextField label="用户名" required disabled={saving} onValueChange={setUsername} value={username} />
+              </div>
+              <PasswordField
+                label={windows ? '密码' : '密码或私钥'}
+                autoComplete="new-password"
+                disabled={saving || clearCredential}
+                onValueChange={setCredential}
+                placeholder={current.hasCredential ? '留空保持现有凭据' : '首次启用必须填写'}
                 value={credential}
               />
-            </label>
-            {request.data?.hasCredential ? <label><input checked={clearCredential} onChange={(event) => setClearCredential(event.target.checked)} type="checkbox" /> 清除已保存凭据</label> : null}
-          </>
-        ) : null}
-        {enabled && protocol === 'containerTerminal' ? <p>容器使用平台网页终端，不需要保存镜像账号。</p> : null}
-        {failure ? <InlineFeedback tone="danger">{errorMessage(failure, '保存失败。')}</InlineFeedback> : null}
-      </div>
+              {current.hasCredential && (
+                <ToggleField
+                  label="清除已保存凭据"
+                  disabled={saving}
+                  checked={clearCredential}
+                  onChange={(clear) => {
+                    setClearCredential(clear)
+                    if (clear) setCredential('')
+                  }}
+                />
+              )}
+            </>
+          )}
+          {failure && <InlineFeedback tone="danger">{failure}</InlineFeedback>}
+        </div>
+      )}
     </VNextDialog>
   )
 }

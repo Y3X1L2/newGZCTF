@@ -1,5 +1,5 @@
 import { Copy, KeyRound, Save, Trash2, UserPlus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   type AdminUserInfoModel,
   Role,
@@ -7,148 +7,210 @@ import {
   type UserCreateModel,
   type UserInfoModel,
 } from '@Api'
-import { PasswordField, SelectField, TextAreaField, TextField, ToggleField } from '../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../shared/Interaction'
-import { errorMessage } from '../../../shared/errors'
-import { DetailDrawer } from '../shared/AdminWorkbench'
-import { adminRoleLabel, assignableRoles, isStudentRole } from './userPresentation'
-import styles from './AdminUsersPage.module.css'
+import {
+  ActionButton,
+  DetailDrawer,
+  InlineFeedback,
+  PasswordField,
+  PopoverField,
+  TextAreaField,
+  TextField,
+  ToggleField,
+  ToolbarGroup,
+  VNextDialog,
+} from '../../../shared'
+import { AdminSections } from '../shared/AdminSections'
+import layout from '../shared/EditorLayout.module.css'
+import { TableIdentity } from '../shared/TableIdentity'
+import { formatAdminDate } from '../shared/adminFormat'
+import { useAdminSubmission } from '../shared/useAdminSubmission'
+import { adminRoleLabel, assignableRoles, groupOptions, isStudentRole } from './userPresentation'
 
-const emptyCreateDraft: UserCreateModel = {
-  userName: '',
-  password: '',
-  email: '',
-  realName: '',
-  stdNumber: '',
-  phone: '',
-  assignedRole: Role.Student,
-  studentGroupIds: [],
+type EditorProps = {
+  groups: StudentGroupBriefModel[]
+  actorRole?: Role | null
+  onClose: () => void
 }
 
-function GroupSelector({
-  groups,
-  value,
+type Fields = {
+  userName: string
+  email: string
+  phone?: string | null
+  realName?: string | null
+  stdNumber?: string | null
+  role: Role
+  studentGroupIds: number[]
+}
+
+function accountFields(user?: UserInfoModel): Fields {
+  return {
+    userName: user?.userName ?? '',
+    email: user?.email ?? '',
+    realName: user?.realName ?? '',
+    phone: user?.phone ?? '',
+    stdNumber: user?.stdNumber ?? '',
+    role: user?.role ?? Role.Student,
+    studentGroupIds: user?.studentGroups?.flatMap((group) => (group.id ? [group.id] : [])) ?? [],
+  }
+}
+
+function normalized(fields: Fields) {
+  return {
+    userName: fields.userName.trim(),
+    email: fields.email.trim(),
+    realName: fields.realName?.trim(),
+    phone: fields.phone?.trim(),
+    stdNumber: fields.stdNumber?.trim(),
+    studentGroupIds: isStudentRole(fields.role) ? fields.studentGroupIds : [],
+  }
+}
+
+type FieldProps = { fields: Fields; onChange: (fields: Fields) => void }
+
+function AccountFields({
+  fields,
   onChange,
-}: {
-  groups: StudentGroupBriefModel[]
-  value: number[]
-  onChange: (value: number[]) => void
-}) {
-  if (!groups.length) return <InlineFeedback>当前没有可用的学员组，用户可以稍后在学员组管理中分配。</InlineFeedback>
+  groups,
+  actorRole,
+  isSelf,
+  creating,
+}: FieldProps & Pick<EditorProps, 'groups' | 'actorRole'> & { isSelf?: boolean; creating?: boolean }) {
+  const roles = assignableRoles(actorRole)
+  const editable = !isSelf && roles.includes(fields.role)
+  const ids = fields.studentGroupIds
+  const options = groupOptions(groups)
+  const selected = new Set(ids.map(String))
+  const names = options.filter((o) => selected.has(o.value)).map((o) => o.label)
   return (
-    <fieldset className={styles.groupSelector}>
-      <legend>所属学员组</legend>
-      <div>
-        {groups.map((group) => {
-          const id = group.id
-          if (!id) return null
-          return (
-            <label key={id}>
-              <input
-                checked={value.includes(id)}
-                onChange={(event) =>
-                  onChange(event.currentTarget.checked ? [...value, id] : value.filter((item) => item !== id))
-                }
-                type="checkbox"
-              />
-              <span>
-                <strong>{group.name}</strong>
-                <small>{group.memberCount ?? 0} 名学员</small>
-              </span>
-            </label>
-          )
-        })}
-      </div>
-    </fieldset>
+    <>
+      <TextField
+        label="用户名"
+        maxLength={15}
+        minLength={creating ? 3 : undefined}
+        onValueChange={(userName) => onChange({ ...fields, userName })}
+        required
+        value={fields.userName}
+      />
+      <PopoverField
+        label="权限角色"
+        disabled={!editable}
+        options={(editable ? roles : [fields.role]).map((value) => ({ value, label: adminRoleLabel(value) }))}
+        onChange={(value) => onChange({ ...fields, role: value as Role })}
+        value={fields.role}
+      />
+      <TextField
+        label="邮箱"
+        onValueChange={(email) => onChange({ ...fields, email })}
+        required={creating}
+        type="email"
+        value={fields.email}
+      />
+      {isStudentRole(fields.role) && (
+        <PopoverField
+          label="所属学员组"
+          disabled={!options.length}
+          options={options}
+          value={selected}
+          triggerLabel={names.join('、') || (ids.length ? '已选 ' + ids.length + ' 组' : '未分组')}
+          onChange={(value) => {
+            const id = Number(value)
+            onChange({
+              ...fields,
+              studentGroupIds: selected.has(value) ? ids.filter((item) => item !== id) : [...ids, id],
+            })
+          }}
+        />
+      )}
+    </>
   )
 }
 
-function roleOptions(actorRole?: Role | null) {
-  return assignableRoles(actorRole).map((role) => ({ label: adminRoleLabel(role), value: role }))
+function ProfileFields({ fields, onChange }: FieldProps) {
+  return (
+    <>
+      <TextField
+        label="真实姓名"
+        maxLength={128}
+        onValueChange={(realName) => onChange({ ...fields, realName })}
+        value={fields.realName ?? ''}
+      />
+      <TextField
+        label="学号"
+        maxLength={64}
+        onValueChange={(stdNumber) => onChange({ ...fields, stdNumber })}
+        value={fields.stdNumber ?? ''}
+      />
+      <TextField
+        label="手机号"
+        type="tel"
+        onValueChange={(phone) => onChange({ ...fields, phone })}
+        value={fields.phone ?? ''}
+      />
+    </>
+  )
 }
 
 export function UserCreateDialog({
-  open,
   groups,
   actorRole,
   onClose,
   onCreate,
-}: {
-  open: boolean
-  groups: StudentGroupBriefModel[]
-  actorRole?: Role | null
-  onClose: () => void
-  onCreate: (payload: UserCreateModel) => Promise<void>
-}) {
-  const [draft, setDraft] = useState<UserCreateModel>(emptyCreateDraft)
-  const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  const options = useMemo(() => roleOptions(actorRole), [actorRole])
-  const valid = draft.userName.trim().length >= 3 && Boolean(draft.password) && Boolean(draft.email.trim())
-
-  useEffect(() => {
-    if (!open) {
-      setDraft(emptyCreateDraft)
-      setFailure(null)
-    }
-  }, [open])
-
-  const submit = async () => {
-    if (!valid || saving) return
-    setSaving(true)
-    setFailure(null)
-    try {
-      await onCreate({
-        ...draft,
-        userName: draft.userName.trim(),
-        email: draft.email.trim(),
-        realName: draft.realName?.trim() || undefined,
-        stdNumber: draft.stdNumber?.trim() || undefined,
-        phone: draft.phone?.trim() || undefined,
-        studentGroupIds: isStudentRole(draft.assignedRole) ? draft.studentGroupIds : [],
-      })
+}: EditorProps & { onCreate: (payload: UserCreateModel) => Promise<void> }) {
+  const [fields, setFields] = useState(() => accountFields())
+  const [password, setPassword] = useState('')
+  const { saving, failure, submit } = useAdminSubmission()
+  const valid = fields.userName.trim().length >= 3 && password && fields.email.trim()
+  function create() {
+    return submit(async () => {
+      await onCreate({ ...normalized(fields), password, assignedRole: fields.role })
       onClose()
-    } catch (requestError) {
-      setFailure(errorMessage(requestError, '用户创建失败。'))
-    } finally {
-      setSaving(false)
-    }
+    }, '用户创建失败。')
   }
-
   return (
     <VNextDialog
-      eyebrow="USER CREATE"
+      open
+      wide
+      title="新建用户"
+      onClose={onClose}
+      closeDisabled={saving}
       footer={
         <>
-          <ActionButton disabled={saving} onClick={onClose} type="button">取消</ActionButton>
-          <ActionButton disabled={!valid || saving} icon={<UserPlus size={16} />} onClick={submit} tone="primary" type="button">
-            {saving ? '正在创建' : '创建用户'}
+          <ActionButton disabled={saving} onClick={onClose}>
+            取消
+          </ActionButton>
+          <ActionButton
+            disabled={!valid}
+            loading={saving}
+            icon={<UserPlus size={16} />}
+            onClick={create}
+            tone="primary"
+          >
+            创建用户
           </ActionButton>
         </>
       }
-      onClose={() => { if (!saving) onClose() }}
-      open={open}
-      title="新建用户"
-      wide
     >
-      <div className={styles.formGrid}>
-        <TextField label="用户名" maxLength={15} minLength={3} onValueChange={(userName) => setDraft({ ...draft, userName })} required value={draft.userName} />
-        <PasswordField label="初始密码" onValueChange={(password) => setDraft({ ...draft, password })} required value={draft.password} />
-        <TextField label="邮箱" onValueChange={(email) => setDraft({ ...draft, email })} required type="email" value={draft.email} />
-        <SelectField label="权限角色" onValueChange={(value) => setDraft({ ...draft, assignedRole: value as Role })} value={draft.assignedRole ?? Role.Student}>
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </SelectField>
-        <TextField label="真实姓名" maxLength={128} onValueChange={(realName) => setDraft({ ...draft, realName })} value={draft.realName ?? ''} />
-        <TextField label="学号" maxLength={64} onValueChange={(stdNumber) => setDraft({ ...draft, stdNumber })} value={draft.stdNumber ?? ''} />
-        <TextField label="手机号" onValueChange={(phone) => setDraft({ ...draft, phone })} type="tel" value={draft.phone ?? ''} />
+      <div className={layout.pair}>
+        <AccountFields fields={fields} onChange={setFields} groups={groups} actorRole={actorRole} creating />
+        <PasswordField
+          label="初始密码"
+          autoComplete="new-password"
+          onValueChange={setPassword}
+          required
+          value={password}
+        />
+        <ProfileFields fields={fields} onChange={setFields} />
       </div>
-      {isStudentRole(draft.assignedRole) ? (
-        <GroupSelector groups={groups} onChange={(studentGroupIds) => setDraft({ ...draft, studentGroupIds })} value={draft.studentGroupIds ?? []} />
-      ) : null}
-      {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
+      {failure && <InlineFeedback tone="danger">{failure}</InlineFeedback>}
     </VNextDialog>
   )
 }
+
+const sections = [
+  { id: 'account', label: '账号与分组' },
+  { id: 'profile', label: '个人资料' },
+  { id: 'history', label: '访问记录' },
+] as const
 
 export function UserDetailDrawer({
   user,
@@ -157,139 +219,140 @@ export function UserDetailDrawer({
   currentUserId,
   onClose,
   onSave,
-  onRequestDelete,
-  onRequestReset,
-}: {
-  user: UserInfoModel | null
-  groups: StudentGroupBriefModel[]
-  actorRole?: Role | null
+  onConfirm,
+}: EditorProps & {
+  user: UserInfoModel
   currentUserId?: string | null
-  onClose: () => void
   onSave: (userId: string, payload: AdminUserInfoModel) => Promise<void>
-  onRequestDelete: (user: UserInfoModel) => void
-  onRequestReset: (user: UserInfoModel) => void
+  onConfirm: (action: 'delete' | 'reset') => void
 }) {
-  const [draft, setDraft] = useState<AdminUserInfoModel>({})
-  const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  const options = useMemo(() => roleOptions(actorRole), [actorRole])
-  const isSelf = Boolean(user?.id && user.id === currentUserId)
+  const [fields, setFields] = useState(() => accountFields(user))
+  const [bio, setBio] = useState(user.bio ?? '')
+  const [emailConfirmed, setEmailConfirmed] = useState(user.emailConfirmed ?? false)
+  const [section, select] = useState<(typeof sections)[number]['id']>('account')
+  const { saving, failure, submit } = useAdminSubmission()
+  const isSelf = Boolean(user.id && user.id === currentUserId)
   const canDelete = actorRole === Role.Admin || actorRole === Role.SuperAdmin
-
-  useEffect(() => {
-    if (!user) return
-    setDraft({
-      userName: user.userName,
-      email: user.email,
-      bio: user.bio,
-      phone: user.phone,
-      realName: user.realName,
-      stdNumber: user.stdNumber,
-      emailConfirmed: user.emailConfirmed,
-      role: user.role,
-      studentGroupIds: user.studentGroups?.flatMap((group) => (group.id ? [group.id] : [])) ?? [],
-    })
-    setFailure(null)
-  }, [user])
-
-  const save = async () => {
-    if (!user?.id || saving) return
-    setSaving(true)
-    setFailure(null)
-    try {
-      await onSave(user.id, {
-        ...draft,
-        userName: draft.userName?.trim(),
-        email: draft.email?.trim(),
-        realName: draft.realName?.trim(),
-        stdNumber: draft.stdNumber?.trim(),
-        phone: draft.phone?.trim(),
-        bio: draft.bio?.trim(),
-        studentGroupIds: isStudentRole(draft.role) ? draft.studentGroupIds : [],
-      })
+  function save() {
+    const id = user.id
+    if (!id) return
+    return submit(async () => {
+      await onSave(id, { ...normalized(fields), role: fields.role, bio: bio.trim(), emailConfirmed })
       onClose()
-    } catch (requestError) {
-      setFailure(errorMessage(requestError, '用户信息保存失败。'))
-    } finally {
-      setSaving(false)
-    }
+    }, '用户信息保存失败。')
   }
-
   return (
     <DetailDrawer
-      description={user?.id ? `用户 ID ${user.id}` : undefined}
-      footer={
-        user ? (
-          <div className={styles.drawerActions}>
-            <div>
-              <ActionButton disabled={saving} icon={<KeyRound size={16} />} onClick={() => onRequestReset(user)} type="button">重置密码</ActionButton>
-              {canDelete ? <ActionButton disabled={saving || isSelf} icon={<Trash2 size={16} />} onClick={() => onRequestDelete(user)} tone="danger" type="button">删除</ActionButton> : null}
-            </div>
-            <ActionButton disabled={saving} icon={<Save size={16} />} onClick={save} tone="primary" type="button">{saving ? '保存中' : '保存修改'}</ActionButton>
-          </div>
-        ) : null
-      }
+      open
+      title={user.userName || '用户详情'}
       onClose={onClose}
-      open={Boolean(user)}
-      title={user?.userName || '用户详情'}
-    >
-      {user ? (
-        <div className={styles.drawerContent}>
-          <section className={styles.identitySummary}>
-            <span className={styles.avatar}>{user.avatar ? <img alt="" src={user.avatar} /> : user.userName?.slice(0, 1).toUpperCase()}</span>
-            <div><strong>{user.userName}</strong><small>{adminRoleLabel(user.role)} · {user.emailConfirmed ? '账号已激活' : '账号未激活'}</small></div>
-          </section>
-          <div className={styles.formGrid}>
-            <TextField label="用户名" maxLength={15} minLength={3} onValueChange={(userName) => setDraft({ ...draft, userName })} value={draft.userName ?? ''} />
-            <SelectField disabled={isSelf} label="权限角色" onValueChange={(value) => setDraft({ ...draft, role: value as Role })} value={draft.role ?? Role.Student}>
-              {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </SelectField>
-            <TextField label="邮箱" onValueChange={(email) => setDraft({ ...draft, email })} type="email" value={draft.email ?? ''} />
-            <TextField label="手机号" onValueChange={(phone) => setDraft({ ...draft, phone })} type="tel" value={draft.phone ?? ''} />
-            <TextField label="真实姓名" maxLength={128} onValueChange={(realName) => setDraft({ ...draft, realName })} value={draft.realName ?? ''} />
-            <TextField label="学号" maxLength={64} onValueChange={(stdNumber) => setDraft({ ...draft, stdNumber })} value={draft.stdNumber ?? ''} />
-          </div>
-          <TextAreaField label="个人简介" maxLength={128} onValueChange={(bio) => setDraft({ ...draft, bio })} rows={3} value={draft.bio ?? ''} />
-          <ToggleField checked={draft.emailConfirmed ?? false} description="关闭后该用户无法正常登录平台。" label="账号允许登录" onChange={(emailConfirmed) => setDraft({ ...draft, emailConfirmed })} />
-          {isStudentRole(draft.role) ? <GroupSelector groups={groups} onChange={(studentGroupIds) => setDraft({ ...draft, studentGroupIds })} value={draft.studentGroupIds ?? []} /> : null}
-          <dl className={styles.factList}>
-            <div><dt>最近 IP</dt><dd>{user.ip || '—'}</dd></div>
-            <div><dt>注册时间</dt><dd>{user.registerTimeUtc ? new Date(user.registerTimeUtc).toLocaleString('zh-CN') : '—'}</dd></div>
-            <div><dt>最后访问</dt><dd>{user.lastVisitedUtc ? new Date(user.lastVisitedUtc).toLocaleString('zh-CN') : '—'}</dd></div>
-          </dl>
-          {isSelf ? <InlineFeedback>当前账号不能删除自己或修改自己的权限角色。</InlineFeedback> : null}
-          {failure ? <InlineFeedback tone="danger">{failure}</InlineFeedback> : null}
+      footer={
+        <div className={layout.heading}>
+          <ToolbarGroup>
+            <ActionButton
+              disabled={!user.id || saving}
+              icon={<KeyRound size={16} />}
+              onClick={() => onConfirm('reset')}
+            >
+              重置密码
+            </ActionButton>
+            {canDelete && (
+              <ActionButton
+                disabled={!user.id || saving || isSelf}
+                icon={<Trash2 size={16} />}
+                onClick={() => onConfirm('delete')}
+                tone="danger"
+              >
+                删除
+              </ActionButton>
+            )}
+          </ToolbarGroup>
+          <ActionButton
+            disabled={
+              !user.id ||
+              !fields.userName.trim() ||
+              (fields.userName !== user.userName && fields.userName.trim().length < 3)
+            }
+            loading={saving}
+            icon={<Save size={16} />}
+            onClick={save}
+            tone="primary"
+          >
+            保存修改
+          </ActionButton>
         </div>
-      ) : null}
+      }
+    >
+      <div className={layout.stack}>
+        <AdminSections label="用户分区" sections={sections} section={section} onChange={select} />
+        {section === 'account' && (
+          <>
+            <div className={layout.pair}>
+              <AccountFields
+                fields={fields}
+                onChange={setFields}
+                groups={groups}
+                actorRole={actorRole}
+                isSelf={isSelf}
+              />
+            </div>
+            <ToggleField
+              checked={fields.role !== Role.Banned && emailConfirmed}
+              disabled={fields.role === Role.Banned}
+              description={fields.role === Role.Banned ? '此角色已停用，无法登录。' : undefined}
+              label="账号允许登录"
+              onChange={setEmailConfirmed}
+            />
+          </>
+        )}
+        {section === 'profile' && (
+          <>
+            <div className={layout.pair}>
+              <ProfileFields fields={fields} onChange={setFields} />
+            </div>
+            <TextAreaField label="个人简介" maxLength={128} onValueChange={setBio} rows={3} value={bio} />
+          </>
+        )}
+        {section === 'history' && (
+          <div className={layout.pair}>
+            <TableIdentity title="用户 ID" detail={user.id || '—'} />
+            <TableIdentity title="最近 IP" detail={user.ip || '—'} />
+            <TableIdentity title="注册时间" detail={formatAdminDate(user.registerTimeUtc)} />
+            <TableIdentity title="最后访问" detail={formatAdminDate(user.lastVisitedUtc)} />
+          </div>
+        )}
+        {failure && <InlineFeedback tone="danger">{failure}</InlineFeedback>}
+      </div>
     </DetailDrawer>
   )
 }
 
-export function PasswordResultDialog({ password, onClose }: { password: string | null; onClose: () => void }) {
+export function PasswordResultDialog({ password, onClose }: { password: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   return (
     <VNextDialog
-      description="该随机密码只在本次操作结果中展示，请通过安全渠道交付给用户。"
-      eyebrow="PASSWORD RESET"
-      footer={<ActionButton onClick={onClose} tone="primary" type="button">完成</ActionButton>}
-      onClose={onClose}
-      open={Boolean(password)}
+      open
       title="密码已重置"
+      onClose={onClose}
+      description="该随机密码只在本次操作结果中展示，请通过安全渠道交付给用户。"
+      footer={
+        <ActionButton onClick={onClose} tone="primary">
+          完成
+        </ActionButton>
+      }
     >
-      <div className={styles.passwordResult}>
+      <ToolbarGroup>
         <code>{password}</code>
         <ActionButton
           icon={<Copy size={16} />}
           onClick={async () => {
-            if (!password) return
             await navigator.clipboard.writeText(password)
             setCopied(true)
           }}
-          type="button"
         >
           {copied ? '已复制' : '复制密码'}
         </ActionButton>
-      </div>
+      </ToolbarGroup>
     </VNextDialog>
   )
 }

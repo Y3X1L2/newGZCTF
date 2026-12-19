@@ -1,5 +1,5 @@
 import type { AdminStatusTone } from '../../shared/AdminWorkbench'
-import type { TeamLabGameRolloutStatus, TeamLabGameTargetStatus } from '../../api/teamlabGameAdminApi'
+import type { TeamLabGameRolloutCounts, TeamLabGameRolloutStatus, TeamLabGameTargetStatus } from '../../api/teamlabGameAdminApi'
 
 export const rolloutStatusMeta: Record<TeamLabGameRolloutStatus, { label: string; tone: AdminStatusTone; active: boolean }> = {
   pending: { label: '待准备', tone: 'neutral', active: false },
@@ -22,6 +22,20 @@ export const targetStatusMeta: Record<TeamLabGameTargetStatus, { label: string; 
   destroying: { label: '清理中', tone: 'warning', active: true },
   destroyed: { label: '已销毁', tone: 'neutral', active: false },
   unknown: { label: '等待节点响应', tone: 'warning', active: true },
+}
+
+export function rolloutDescription(counts: TeamLabGameRolloutCounts) {
+  const waiting = counts.pending + counts.provisioning
+  return [
+    `共 ${counts.total} 个环境`,
+    counts.failed && `失败 ${counts.failed}`,
+    counts.paused && `已暂停 ${counts.paused}`,
+    waiting && `准备中 ${waiting}`,
+    counts.ready && `已就绪 ${counts.ready}`,
+    counts.accessOpen && `入口开放 ${counts.accessOpen}`,
+    counts.draining && `清理中 ${counts.draining}`,
+    counts.destroyed && `已销毁 ${counts.destroyed}`,
+  ].filter(Boolean).join(' · ')
 }
 
 export function rolloutPollInterval(status: TeamLabGameRolloutStatus | undefined) {

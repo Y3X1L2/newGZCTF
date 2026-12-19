@@ -1,87 +1,94 @@
-import { ArrowLeft, Pin } from 'lucide-react'
-import { Link, useParams } from 'react-router'
-import { MarkdownContent, markdownOutline } from '../../shared/MarkdownContent'
-import { DataState, StatusPill } from '../../shared/Primitives'
+import { ChevronDown } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { useParams } from 'react-router'
+import { PageShell } from '../../shared/Layout'
+import { MarkdownContent, type MarkdownOutlineItem } from '../../shared/MarkdownContent'
+import { DataState, PageHeader } from '../../shared/Primitives'
 import { useVNextPageTitle } from '../../shared/useVNextPageTitle'
 import styles from './PostDetailPage.module.css'
+import { PostMeta } from './PostMeta'
 import { usePost } from './postsApi'
 
-function formatDate(value: number) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(value)
+function ReaderOutline({ items }: { items: MarkdownOutlineItem[] }) {
+  const disclosure = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 981px)')
+    const sync = () => {
+      if (disclosure.current) disclosure.current.open = wide.matches
+    }
+    sync()
+    wide.addEventListener('change', sync)
+    return () => wide.removeEventListener('change', sync)
+  }, [])
+
+  return (
+    <aside className={styles.rail}>
+      <details className={styles.outline} ref={disclosure}>
+        <summary className={styles.toggle}>
+          本文目录
+          <ChevronDown aria-hidden className={styles.chevron} size={16} />
+        </summary>
+        <nav aria-label="本文目录" className={styles.links}>
+          {items.map(({ id, label, level }) => (
+            <a className={styles.link} data-level={level} href={`#${id}`} key={id}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      </details>
+    </aside>
+  )
 }
 
 export function PostDetailPage() {
   const { postId = '' } = useParams()
   const { data: post, error } = usePost(postId, Boolean(postId))
-  const outline = markdownOutline(post?.content ?? '')
-
+  const article = useRef<HTMLElement>(null)
   useVNextPageTitle(post?.title || '公告详情')
 
-  if (!post && !error)
+  // A bookmarked heading may not exist until the asynchronous article has rendered.
+  useEffect(() => {
+    if (!post || !window.location.hash) return
+    let id: string
+    try {
+      id = decodeURIComponent(window.location.hash.slice(1))
+    } catch {
+      return
+    }
+    const target = document.getElementById(id)
+    if (target && article.current?.contains(target)) target.scrollIntoView()
+  }, [post?.id, post?.content])
+
+  if (error || !post) {
     return (
-      <div className={styles.statePage}>
-        <DataState loading title="公告加载中" />
-      </div>
+      <PageShell variant="reading">
+        {error ? (
+          <DataState description="公告不存在或暂时无法访问。" error={error} title="公告加载失败" />
+        ) : (
+          <DataState description="正在读取正文。" loading title="公告加载中" />
+        )}
+      </PageShell>
     )
-  if (error || !post)
-    return (
-      <div className={styles.statePage}>
-        <DataState description="公告不存在或暂时无法访问。" title="公告加载失败" />
-      </div>
-    )
+  }
 
   return (
-    <div className={styles.page}>
-      <Link className={styles.backLink} to="/posts">
-        <ArrowLeft size={16} />
-        返回公告列表
-      </Link>
-      <header className={styles.header}>
-        <div className={styles.headerMeta}>
-          {post.isPinned ? (
-            <StatusPill tone="success">
-              <Pin size={13} />
-              置顶
-            </StatusPill>
-          ) : null}
-          {(post.tags ?? []).map((tag) => (
-            <span className={styles.tag} key={tag}>
-              {tag}
-            </span>
-          ))}
-        </div>
-        <h1>{post.title}</h1>
-        <p>{post.summary}</p>
-        <div className={styles.byline}>
-          <span>{post.authorName || '平台管理员'}</span>
-          <time dateTime={new Date(post.time).toISOString()}>{formatDate(post.time)}</time>
-        </div>
-      </header>
-
-      <div className={styles.layout}>
-        <article className={styles.article}>
-          <MarkdownContent source={post.content} />
-        </article>
-        {outline.length ? (
-          <aside className={styles.outline}>
-            <span>ON THIS PAGE</span>
-            <nav aria-label="公告目录">
-              {outline.map((item) => (
-                <a className={item.level === 3 ? styles.outlineNested : undefined} href={`#${item.id}`} key={item.id}>
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-          </aside>
-        ) : null}
-      </div>
-    </div>
+    <PageShell className={styles.page} key={postId}>
+      <MarkdownContent
+        source={post.content}
+        renderLayout={(body, outline) => (
+          <div className={styles.reader} data-outlined={outline.length > 0 || undefined}>
+            <div className={styles.masthead}>
+              <PageHeader border={false} description={post.summary} title={post.title} />
+              <PostMeta author={post.authorName} pinned={post.isPinned} tags={post.tags} time={post.time} />
+            </div>
+            {outline.length > 0 && <ReaderOutline items={outline} />}
+            <article aria-label="公告正文" className={styles.article} ref={article}>
+              {body}
+            </article>
+          </div>
+        )}
+      />
+    </PageShell>
   )
 }

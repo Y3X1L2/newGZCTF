@@ -1,0 +1,79 @@
+.root { display: inline-flex; min-width: 0; max-width: 100%; }
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--yn-select-gap, var(--yn-space-3));
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 14px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: var(--yn-radius-pill);
+  background: var(--yn-color-surface);
+  color: var(--yn-color-text);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+.root[data-shape='rounded'] .trigger {
+  width: 100%;
+  min-height: var(--yn-field-height);
+  border-radius: var(--yn-radius-md);
+  gap: var(--yn-space-2);
+  padding-inline: var(--yn-space-3);
+  font-size: var(--yn-font-md);
+}
+.trigger:focus-visible,
+.trigger[aria-expanded='true'] {
+  outline: 2px solid var(--yn-color-focus);
+  outline-offset: -1px;
+}
+.caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrow { flex: none; transition: transform var(--yn-motion-fast) ease; }
+.trigger[aria-expanded="true"] .arrow { transform: rotate(180deg); }
+.trigger:disabled { opacity: .55; cursor: default; }
+.panel {
+  composes: scroll from "./ControlSurface.module.css";
+  position: fixed;
+  z-index: 20;
+  inset: var(--select-top) auto auto var(--select-left);
+  width: max-content;
+  min-width: min(max(9rem, var(--select-anchor-width)), calc(100vw - 16px));
+  max-width: min(22rem, calc(100vw - 16px));
+  max-height: min(22rem, var(--select-room));
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--yn-color-border-strong);
+  border-radius: 14px;
+  background: var(--yn-color-surface);
+  color: var(--yn-color-text);
+  box-shadow: var(--yn-shadow-overlay);
+  transform-origin: left top;
+  animation: select-appear var(--yn-motion-fast) var(--yn-ease-standard) both;
+}
+.panel[data-side="top"] { transform-origin: left bottom; }
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--yn-space-3);
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: var(--yn-font-sm);
+  font-weight: 400;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.option[data-active], .option:hover { background: var(--yn-color-surface-muted); }
+.option[aria-selected="true"] { background: var(--yn-color-canvas-raised); }
+@keyframes select-appear {
+  from { opacity: 0; transform: scale(.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+  .arrow { transition: none; }
+}

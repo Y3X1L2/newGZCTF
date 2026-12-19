@@ -1,0 +1,89 @@
+.activityCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.activityCard[data-padding='md'] {
+  padding-block: var(--home-panel-padding, clamp(18px, 2vw, 24px));
+}
+
+
+.activityBody {
+  display: grid;
+  min-width: 0;
+  min-height: 170px;
+  flex: 1;
+  align-content: center;
+  justify-content: center;
+}
+
+.calendar {
+  --day: 11px;
+  --day-gap: 3px;
+  display: grid;
+  grid-template-areas: '. months' 'weekdays grid' '. legend';
+  grid-template-columns: auto auto;
+  gap: 4px 6px;
+  color: var(--yn-color-muted);
+  font-size: 11px;
+}
+
+.calendarMonths,
+.activityGrid {
+  display: grid;
+  grid-auto-columns: var(--day);
+  grid-auto-flow: column;
+  gap: var(--day-gap);
+}
+
+.calendarMonths {
+  grid-area: months;
+}
+
+.month {
+  white-space: nowrap;
+}
+
+.calendarWeekdays,
+.activityGrid {
+  grid-template-rows: repeat(7, var(--day));
+}
+
+.calendarWeekdays {
+  display: grid;
+  grid-area: weekdays;
+  gap: var(--day-gap);
+  font-size: 10px;
+  line-height: var(--day);
+}
+
+.activityGrid {
+  grid-area: grid;
+}
+
+.day {
+  composes: inkCell from "../../shared/HeatmapInk.module.css";
+  display: block;
+  width: var(--day);
+  height: var(--day);
+  border-radius: 2px;
+}
+
+.day[data-future='true'] {
+  visibility: hidden;
+}
+
+.activityLegend {
+  display: flex;
+  grid-area: legend;
+  align-items: center;
+  justify-self: end;
+  gap: var(--day-gap);
+  margin-top: 6px;
+}
+
+
+.note {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+}

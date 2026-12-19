@@ -1,8 +1,8 @@
-import { Save, Upload, UserRound } from 'lucide-react'
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react'
+import { ImagePlus, Save, UserRound } from 'lucide-react'
+import { ChangeEvent, FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { ProfileUpdateModel } from '@Api'
+import { DataState, SectionHeader, TextAreaField, TextField } from '../../shared'
 import { ActionButton, InlineFeedback } from '../../shared/Interaction'
-import { DataState } from '../../shared/Primitives'
 import { errorMessage } from '../../shared/errors'
 import { useCurrentAccount } from '../account/useCurrentAccount'
 import styles from './SettingsPage.module.css'
@@ -12,6 +12,8 @@ export function ProfileSettings() {
   const account = useCurrentAccount()
   const [model, setModel] = useState<ProfileUpdateModel>({})
   const [email, setEmail] = useState('')
+  const imageInput = useRef<HTMLInputElement>(null)
+  const avatarHintId = useId()
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -98,100 +100,100 @@ export function ProfileSettings() {
 
   return (
     <div className={styles.settingsContent}>
-      <section className={styles.sectionIntro}>
-        <span>PROFILE</span>
-        <h2>个人资料</h2>
-        <p>公开资料用于平台内展示；真实姓名、学号和手机号仅用于内部管理。</p>
-      </section>
+      <SectionHeader title="个人资料" description="真实姓名、学号和手机号仅用于内部管理。" />
       {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      <section className={styles.avatarSection}>
+      <section className={styles.avatarSection} aria-label="头像">
         <div className={styles.avatarPreview}>
           {avatarPreview || account.user.avatar ? (
-            <img alt="头像预览" src={avatarPreview || account.user.avatar || ''} />
+            <img className={styles.avatarImage} alt="头像预览" src={avatarPreview || account.user.avatar || ''} />
           ) : (
             <UserRound size={28} />
           )}
         </div>
-        <div>
-          <strong>头像</strong>
-          <p>支持常见图片格式，文件不超过 3MB。</p>
-          <div className={styles.inlineActions}>
-            <label className={styles.fileButton}>
-              <Upload size={16} />
-              选择图片
-              <input
-                accept="image/*"
-                onChange={(event) => setAvatarFile(event.currentTarget.files?.[0] ?? null)}
-                type="file"
-              />
-            </label>
+        <div className={styles.avatarControls}>
+          <p className={styles.avatarHint} id={avatarHintId}>图片不超过 3 MB</p>
+          <div className={styles.avatarActions}>
+            <input
+              accept="image/*"
+              aria-label="选择头像图片"
+              hidden
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                if (file) setAvatarFile(file)
+                event.currentTarget.value = ''
+              }}
+              ref={imageInput}
+              type="file"
+            />
             <ActionButton
-              disabled={!avatarFile || saving}
-              onClick={() => uploadAvatar()}
-              tone="secondary"
+              aria-describedby={avatarHintId}
+              disabled={saving}
+              icon={<ImagePlus size={16} />}
+              onClick={() => imageInput.current?.click()}
+              shape="pill"
               type="button"
             >
+              选择图片
+            </ActionButton>
+            <ActionButton disabled={!avatarFile || saving} onClick={uploadAvatar} shape="pill" type="button">
               上传头像
             </ActionButton>
           </div>
+          {avatarFile && <span className={styles.selectedImage} role="status">{avatarFile.name}</span>}
         </div>
       </section>
       <form className={styles.form} onSubmit={(event) => void saveProfile(event)}>
-        <div className={styles.formGrid}>
-          <label>
-            <span>用户名</span>
-            <input
-              maxLength={15}
-              minLength={3}
-              onChange={updateField('userName')}
-              required
-              value={model.userName ?? ''}
-            />
-          </label>
-          <label>
-            <span>
-              真实姓名 <small>内部资料</small>
-            </span>
-            <input maxLength={128} onChange={updateField('realName')} value={model.realName ?? ''} />
-          </label>
-          <label>
-            <span>
-              学号 <small>内部资料</small>
-            </span>
-            <input maxLength={64} onChange={updateField('stdNumber')} value={model.stdNumber ?? ''} />
-          </label>
-          <label>
-            <span>
-              手机号 <small>内部资料</small>
-            </span>
-            <input onChange={updateField('phone')} value={model.phone ?? ''} />
-          </label>
+        <div className={styles.profileGrid}>
+          <TextField
+            label="用户名"
+            maxLength={15}
+            minLength={3}
+            onChange={updateField('userName')}
+            required
+            value={model.userName ?? ''}
+          />
+          <TextField
+            label="真实姓名"
+            maxLength={128}
+            onChange={updateField('realName')}
+            value={model.realName ?? ''}
+          />
+          <TextField
+            label="学号"
+            maxLength={64}
+            onChange={updateField('stdNumber')}
+            value={model.stdNumber ?? ''}
+          />
+          <TextField label="手机号" type="tel" onChange={updateField('phone')} value={model.phone ?? ''} />
         </div>
-        <label>
-          <span>个人简介</span>
-          <textarea maxLength={128} onChange={updateField('bio')} rows={4} value={model.bio ?? ''} />
-        </label>
+        <TextAreaField
+          label="个人简介"
+          maxLength={128}
+          onChange={updateField('bio')}
+          rows={4}
+          value={model.bio ?? ''}
+        />
         <div className={styles.formActions}>
-          <ActionButton loading={saving} disabled={saving} icon={<Save size={16} />} tone="primary" type="submit">
+          <ActionButton loading={saving} disabled={saving} icon={<Save size={16} />} shape="pill" tone="primary" type="submit">
             保存资料
           </ActionButton>
         </div>
       </form>
-      <section className={styles.emailSection}>
-        <div>
-          <strong>登录邮箱</strong>
-          <p>修改后需要通过新邮箱完成确认。</p>
-        </div>
-        <div className={styles.emailControl}>
-          <input onChange={(event) => setEmail(event.currentTarget.value)} type="email" value={email} />
-          <ActionButton
-            disabled={saving || !email.trim() || email === account.user.email}
-            onClick={() => changeEmail()}
-            type="button"
-          >
-            申请变更
-          </ActionButton>
-        </div>
+      <section className={styles.emailControl}>
+        <TextField
+          label="登录邮箱"
+          autoComplete="email"
+          onValueChange={setEmail}
+          type="email"
+          value={email}
+        />
+        <ActionButton
+          disabled={saving || !email.trim() || email === account.user.email}
+          onClick={() => changeEmail()}
+          type="button"
+        >
+          申请变更
+        </ActionButton>
       </section>
     </div>
   )

@@ -1,130 +1,154 @@
-import { Plus, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import type { StudentGroupBriefModel } from '@Api'
-import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
-import { errorMessage } from '../../../shared/errors'
+import {
+  ActionButton,
+  DataTable,
+  FilterBar,
+  InlineFeedback,
+  PageShell,
+  SearchInput,
+  StatusBadge,
+  VNextConfirmDialog,
+  type DataColumn,
+} from '../../../shared'
 import { useVNextPageTitle } from '../../../shared/useVNextPageTitle'
 import { commonAdminApi } from '../api'
-import {
-  type AdminDataColumn,
-  AdminPageHeader,
-  DataTable,
-  FilterToolbar,
-  MetricItem,
-  MetricStrip,
-  StatusBadge,
-  ToolbarGroup,
-} from '../shared/AdminWorkbench'
-import { formatAdminDate } from '../shared/adminFormat'
-import { useAdminQueryState } from '../shared/useAdminQueryState'
-import styles from './AdminStudentGroupsPage.module.css'
+import { AdminSections } from '../shared/AdminSections'
+import { AdminListState, AdminPageHeader } from '../shared/AdminWorkbench'
+import styles from '../shared/AdminTable.module.css'
+import { TableDate } from '../shared/TableCells'
+import { TableIdentity } from '../shared/TableIdentity'
+import { useAdminLocalPage, useAdminQueryState, useAdminSearch } from '../shared/useAdminQueryState'
 import { StudentGroupCreateDialog, StudentGroupDetailDrawer } from './StudentGroupEditors'
 import { useAdminStudentGroups } from './useAdminStudentGroups'
 
+const sections = [
+  { id: 'all', label: '全部' },
+  { id: 'active', label: '使用中' },
+  { id: 'archived', label: '已归档' },
+] as const
+const columns: DataColumn<StudentGroupBriefModel>[] = [
+  {
+    id: 'group',
+    header: '学员组',
+    cellClassName: styles.name,
+    render: (group) => (
+      <TableIdentity
+        title={group.name || '未命名学员组'}
+        detail={['#' + group.id, group.description].filter(Boolean).join(' · ')}
+      />
+    ),
+  },
+  { id: 'members', header: '学员', cellClassName: styles.compact, render: (group) => (group.memberCount ?? 0) + ' 人' },
+  { id: 'managers', header: '负责教师', visibility: 'tablet', render: (group) => (group.managerCount ?? 0) + ' 人' },
+  {
+    id: 'updated',
+    header: '更新时间',
+    visibility: 'desktop',
+    render: (group) => <TableDate value={group.updatedAt} />,
+  },
+  {
+    id: 'status',
+    header: '状态',
+    width: 'compact',
+    render: (group) => (
+      <StatusBadge tone={group.isArchived ? 'neutral' : 'success'}>
+        {group.isArchived ? '已归档' : '使用中'}
+      </StatusBadge>
+    ),
+  },
+]
+
 export function AdminStudentGroupsPage() {
-  const queryState = useAdminQueryState()
-  const [query, setQuery] = useState(queryState.params.get('q') ?? '')
-  const [selected, setSelected] = useState<StudentGroupBriefModel | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [archiveTarget, setArchiveTarget] = useState<StudentGroupBriefModel | null>(null)
-  const [feedback, setFeedback] = useState<{ tone: 'danger' | 'success'; message: string } | null>(null)
-  const includeArchived = queryState.params.get('archived') === '1'
-  const keyword = queryState.params.get('q') ?? ''
-  const groupsRequest = useAdminStudentGroups(keyword, includeArchived)
-
   useVNextPageTitle('学员组管理')
-
-  useEffect(() => setQuery(queryState.params.get('q') ?? ''), [queryState.params])
-  useEffect(() => {
-    const current = queryState.params.get('q') ?? ''
-    if (query.trim() === current) return undefined
-    const timer = window.setTimeout(() => queryState.update({ q: query.trim() || null }, { replace: true }), 250)
-    return () => window.clearTimeout(timer)
-  }, [query, queryState])
-
-  const source = groupsRequest.groups ?? []
-  const metrics = useMemo(() => ({
-    members: source.reduce((total, group) => total + (group.memberCount ?? 0), 0),
-    managers: source.reduce((total, group) => total + (group.managerCount ?? 0), 0),
-    archived: source.filter((group) => group.isArchived).length,
-  }), [source])
-
-  const columns: AdminDataColumn<StudentGroupBriefModel>[] = [
-    { id: 'group', header: '学员组', width: 'wide', render: (group) => <div className={styles.groupIdentity}><strong>{group.name || '未命名学员组'}</strong><small>#{group.id ?? '—'} · {group.description || '未填写用途说明'}</small></div> },
-    { id: 'status', header: '状态', width: 'compact', render: (group) => <StatusBadge tone={group.isArchived ? 'neutral' : 'success'}>{group.isArchived ? '已归档' : '使用中'}</StatusBadge> },
-    { id: 'members', header: '学员', width: 'compact', render: (group) => `${group.memberCount ?? 0} 人` },
-    { id: 'managers', header: '负责教师', width: 'compact', render: (group) => `${group.managerCount ?? 0} 人` },
-    { id: 'updated', header: '更新时间', width: 'medium', visibility: 'desktop', render: (group) => <time className={styles.mono}>{formatAdminDate(group.updatedAt, false)}</time> },
-  ]
-
+  const query = useAdminQueryState()
+  const { keyword, searchProps } = useAdminSearch(query)
+  const archived = query.params.get('archived')
+  const section = archived === '1' ? 'all' : archived === 'only' ? 'archived' : 'active'
+  const groups = useAdminStudentGroups(keyword, section !== 'active')
+  const page = useAdminLocalPage(
+    groups.data?.filter((g) => section === 'all' || Boolean(g.isArchived) === (section === 'archived')),
+    query,
+    20
+  )
+  const [selected, setSelected] = useState<StudentGroupBriefModel | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  function completed(message: string) {
+    setFeedback(message)
+    void groups.mutate()
+  }
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
-        actions={<ActionButton icon={<Plus size={16} />} onClick={() => setCreateOpen(true)} tone="primary" type="button">新建学员组</ActionButton>}
-        eyebrow="TRAINING GOVERNANCE"
         title="学员组管理"
+        actions={
+          <ActionButton icon={<Plus size={16} />} onClick={() => setCreating(true)} tone="primary">
+            新建学员组
+          </ActionButton>
+        }
       />
-      <MetricStrip>
-        <MetricItem detail={includeArchived ? '包含归档' : '当前可用'} label="学员组" value={source.length} />
-        <MetricItem detail="当前筛选结果" label="学员关系" value={metrics.members} />
-        <MetricItem detail="当前筛选结果" label="教师关系" value={metrics.managers} />
-        <MetricItem detail="当前筛选结果" label="归档" tone={metrics.archived ? 'warning' : 'neutral'} value={metrics.archived} />
-      </MetricStrip>
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search aria-hidden="true" size={16} />
-            <input aria-label="搜索学员组" onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称或用途说明" type="search" value={query} />
-          </label>
-          <label className={styles.archiveToggle}>
-            <input checked={includeArchived} onChange={(event) => queryState.update({ archived: event.currentTarget.checked ? '1' : null })} type="checkbox" />
-            <span>包含归档记录</span>
-          </label>
-        </ToolbarGroup>
-      </FilterToolbar>
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      {groupsRequest.error ? <InlineFeedback tone="danger">{errorMessage(groupsRequest.error, '学员组列表加载失败。')}</InlineFeedback> : null}
-      {groupsRequest.isLoading ? (
-        <DataState description="正在读取学员组关系。" loading title="学员组列表加载中" />
-      ) : (
-        <DataTable caption="培训学员组管理列表" columns={columns} emptyDescription="当前筛选条件下没有学员组。" emptyTitle="没有匹配学员组" onRowClick={setSelected} rowKey={(group) => group.id ?? group.name ?? 'unknown'} rows={source} />
+      <FilterBar>
+        <SearchInput {...searchProps} label="搜索学员组" shape="rounded" placeholder="搜索学员组名称或用途" />
+        <AdminSections
+          label="学员组状态"
+          sections={sections}
+          section={section}
+          onChange={(v) => query.update({ archived: v === 'all' ? '1' : v === 'archived' ? 'only' : null })}
+        />
+      </FilterBar>
+      {feedback && <InlineFeedback tone="success">{feedback}</InlineFeedback>}
+      <AdminListState
+        name="学员组"
+        request={groups}
+        pagination={{ page: page.page, pageCount: page.pageCount, onPageChange: query.setPage }}
+      >
+        <DataTable
+          caption="培训学员组管理列表"
+          columns={columns}
+          rows={page.rows}
+          rowKey={(group) => group.id ?? group.name ?? 'unknown'}
+          onRowClick={setSelected}
+          emptyTitle="没有符合条件的学员组"
+        />
+      </AdminListState>
+      {creating && (
+        <StudentGroupCreateDialog
+          onClose={() => setCreating(false)}
+          onCreated={(group) => {
+            if (archived || keyword) query.update({ archived: null, q: null })
+            completed('学员组“' + group.name + '”已创建。')
+          }}
+        />
       )}
-      <StudentGroupCreateDialog
-        onClose={() => setCreateOpen(false)}
-        onCreated={async (group) => {
-          await groupsRequest.mutate()
-          setFeedback({ tone: 'success', message: `学员组“${group.name}”已创建。` })
-        }}
-        open={createOpen}
-      />
-      <StudentGroupDetailDrawer
-        group={selected}
-        onClose={() => setSelected(null)}
-        onRequestArchive={setArchiveTarget}
-        onUpdated={async () => { await groupsRequest.mutate() }}
-      />
+      {selected && (
+        <StudentGroupDetailDrawer
+          group={selected}
+          onClose={() => setSelected(null)}
+          onRequestArchive={() => setArchiving(true)}
+          onUpdated={() => groups.mutate()}
+        />
+      )}
       <VNextConfirmDialog
-        confirmLabel="归档学员组"
-        description="归档后，该组将从常规入口隐藏，历史成员与课程关系仍会保留。归档无法撤销。"
-        message={<>确认归档学员组 <strong>{archiveTarget?.name}</strong>？</>}
-        onClose={() => setArchiveTarget(null)}
-        onConfirm={async () => {
-          if (!archiveTarget?.id) return false
-          try {
-            await commonAdminApi.archiveStudentGroup(archiveTarget.id)
-            setSelected(null)
-            await groupsRequest.mutate()
-            setFeedback({ tone: 'success', message: `学员组“${archiveTarget.name}”已归档。` })
-            return true
-          } catch (requestError) {
-            setFeedback({ tone: 'danger', message: errorMessage(requestError, '学员组归档失败。') })
-            return false
-          }
-        }}
-        open={Boolean(archiveTarget)}
+        open={archiving}
         title="归档学员组"
+        confirmLabel="归档学员组"
+        description="归档后仅可查看，历史成员与课程关系仍会保留。归档无法撤销。"
+        message={
+          <>
+            确认归档学员组 <strong>{selected?.name}</strong>？
+          </>
+        }
+        onClose={() => setArchiving(false)}
+        onConfirm={async () => {
+          if (!selected?.id || selected.isArchived) return false
+          await commonAdminApi.archiveStudentGroup(selected.id)
+          setSelected(null)
+          completed('学员组“' + selected.name + '”已归档。')
+        }}
       />
-    </div>
+    </PageShell>
   )
 }

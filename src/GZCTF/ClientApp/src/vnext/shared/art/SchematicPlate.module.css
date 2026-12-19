@@ -1,0 +1,31 @@
+.plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--yn-art-ink);
+  font-family: var(--yn-font-mono);
+}
+
+.legend {
+  fill: currentColor;
+  stroke: none;
+  font-size: 9px;
+  letter-spacing: 0.035em;
+}
+
+.finePrint {
+  fill: currentColor;
+  stroke: none;
+  font-size: 7px;
+  letter-spacing: 0.035em;
+}
+
+.inkLabel,
+.display {
+  fill: currentColor;
+  stroke: none;
+  font-size: 13px;
+}
+
+.display { font-size: 38px; }

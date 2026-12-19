@@ -3,6 +3,7 @@ import { Check, Cpu, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { CaptchaProvider, HashPowChallenge } from '@Api'
 import { useVNextTheme } from '../../app/VNextThemeProvider'
+import { IconButton } from '../../shared/Toolbar'
 import { authApi } from './api/authApi'
 import styles from './CaptchaField.module.css'
 
@@ -105,24 +106,24 @@ export const CaptchaField = forwardRef<CaptchaHandle, { action: string; disabled
       return (
         <div className={styles.pow} role="status">
           <span className={styles.powIcon} data-loading>
-            <LoaderCircle size={17} />
+            <LoaderCircle aria-hidden="true" size={17} />
           </span>
-          <span>
-            <strong>正在读取安全验证配置</strong>
-            <small>请稍候</small>
+          <span className={styles.copy}>
+            <strong className={styles.title}>正在读取安全验证配置</strong>
+            <small className={styles.detail}>请稍候</small>
           </span>
         </div>
       )
     }
 
-    if (provider === CaptchaProvider.None) return <div aria-hidden="true" className={styles.empty} />
+    if (provider === CaptchaProvider.None) return null
 
     if (provider === CaptchaProvider.CloudflareTurnstile && siteKey) {
       const nonce = document.getElementById('nonce-container')?.getAttribute('data-nonce') ?? undefined
       return (
         <div className={styles.turnstile} data-disabled={disabled || undefined}>
           <Turnstile
-            options={{ action, theme }}
+            options={{ action, theme, size: 'flexible' }}
             ref={turnstileRef}
             scriptOptions={{ nonce }}
             siteKey={siteKey}
@@ -135,15 +136,15 @@ export const CaptchaField = forwardRef<CaptchaHandle, { action: string; disabled
       return (
         <div className={styles.pow} role="alert">
           <span className={styles.powIcon}>
-            <TriangleAlert size={17} />
+            <TriangleAlert aria-hidden="true" size={17} />
           </span>
-          <span>
-            <strong>安全验证配置异常</strong>
-            <small>{error ?? '当前验证方式暂不可用。'}</small>
+          <span className={styles.copy}>
+            <strong className={styles.title}>安全验证配置异常</strong>
+            <small className={styles.detail}>{error ?? '当前验证方式暂不可用。'}</small>
           </span>
-          <button aria-label="重新读取安全验证配置" disabled={disabled} onClick={() => void loadCaptchaInfo()} type="button">
-            <RefreshCw size={16} />
-          </button>
+          <IconButton label="重新读取安全验证配置" disabled={disabled} onClick={() => void loadCaptchaInfo()} size="sm" tone="ghost">
+            <RefreshCw aria-hidden="true" size={16} />
+          </IconButton>
         </div>
       )
     }
@@ -155,11 +156,11 @@ export const CaptchaField = forwardRef<CaptchaHandle, { action: string; disabled
           data-complete={Boolean(powResult?.nonce) || undefined}
           data-loading={!error && !powResult?.nonce ? true : undefined}
         >
-          {error ? <TriangleAlert size={17} /> : powResult?.nonce ? <Check size={17} /> : <Cpu size={17} />}
+          {error ? <TriangleAlert aria-hidden="true" size={17} /> : powResult?.nonce ? <Check aria-hidden="true" size={17} /> : <Cpu aria-hidden="true" size={17} />}
         </span>
-        <span>
-          <strong>{error ? '安全验证异常' : powResult?.nonce ? '安全验证已就绪' : '正在完成安全计算'}</strong>
-          <small>
+        <span className={styles.copy}>
+          <strong className={styles.title}>{error ? '安全验证异常' : powResult?.nonce ? '安全验证已就绪' : '正在完成安全计算'}</strong>
+          <small className={styles.detail} data-numeric={(!error && Boolean(powResult)) || undefined}>
             {error
               ? error
               : powResult
@@ -168,9 +169,9 @@ export const CaptchaField = forwardRef<CaptchaHandle, { action: string; disabled
           </small>
         </span>
         {error ? (
-          <button aria-label="重试安全验证" disabled={disabled} onClick={() => void startPow()} type="button">
-            <RefreshCw size={16} />
-          </button>
+          <IconButton label="重试安全验证" disabled={disabled} onClick={() => void startPow()} size="sm" tone="ghost">
+            <RefreshCw aria-hidden="true" size={16} />
+          </IconButton>
         ) : null}
       </div>
     )

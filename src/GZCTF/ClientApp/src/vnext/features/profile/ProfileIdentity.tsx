@@ -1,8 +1,21 @@
-import { CalendarDays, Edit3, GraduationCap, ShieldCheck, Users } from 'lucide-react'
+import { CalendarDays, Edit3, GraduationCap, Users } from 'lucide-react'
 import { Link } from 'react-router'
+import {
+  ActionLink,
+  EditorialPlate,
+  HairlineItem,
+  HairlineList,
+  PageHeader,
+  SectionHeader,
+  SpecItem,
+  SpecStrip,
+  StatusBadge,
+  SurfaceCard,
+} from '../../shared'
 import { roleLabel } from '../account/useCurrentAccount'
-import type { PublicUserProfile, UserPrivateOverview } from './api/userProfileApi'
+import { ProfileJournalArt } from './ProfileJournalArt'
 import styles from './UserProfilePage.module.css'
+import type { PublicUserProfile, UserPrivateOverview, UserProfileMetrics } from './api/userProfileApi'
 
 function initials(value: string) {
   return value.trim().slice(0, 2).toUpperCase() || 'YY'
@@ -13,113 +26,128 @@ function formatJoinDate(value: number) {
 }
 
 export function ProfileIdentity({ profile, isOwnProfile }: { profile: PublicUserProfile; isOwnProfile: boolean }) {
-  const variant = profile.id.split('').reduce((sum, value) => sum + value.charCodeAt(0), 0) % 3
-
   return (
-    <header className={styles.identityHero} data-variant={variant}>
-      <span className={styles.identityPlane} aria-hidden="true" />
-      <span className={styles.identityRoute} aria-hidden="true" />
+    <div className={styles.identityHero}>
       <span className={styles.profileAvatar}>
-        {profile.avatar ? <img alt="" src={profile.avatar} /> : initials(profile.userName)}
-      </span>
-      <div className={styles.identityCopy}>
-        <div className={styles.identityTags}>
-          <span>{roleLabel(profile.role)}</span>
-          {profile.publicTeam ? (
-            <Link to={`/teams?team=${profile.publicTeam.id}`}>
-              <Users size={14} />
-              {profile.publicTeam.name}
-            </Link>
-          ) : null}
-        </div>
-        <h1>{profile.userName}</h1>
-        <p>{profile.bio || '这位用户还没有填写公开简介。'}</p>
-        <span className={styles.joinedAt}>
-          <CalendarDays size={15} />
-          {formatJoinDate(profile.registeredAt)}加入平台
+        <span className={styles.avatarFace}>
+          {profile.avatar ? (
+            <img alt="" className={styles.avatarImage} src={profile.avatar} />
+          ) : (
+            initials(profile.userName)
+          )}
         </span>
-      </div>
-      {isOwnProfile ? (
-        <Link className={styles.editProfile} to="/settings/profile">
-          <Edit3 size={16} />
-          编辑资料
-        </Link>
-      ) : null}
-    </header>
+      </span>
+      <PageHeader
+        actions={
+          isOwnProfile ? (
+            <ActionLink icon={<Edit3 size={16} />} shape="pill" to="/settings/profile">
+              编辑资料
+            </ActionLink>
+          ) : undefined
+        }
+        border={false}
+        description={
+          <span className={styles.identityDetails}>
+            <span>{profile.bio || '这位用户还没有填写公开简介。'}</span>
+            <span className={styles.identityTags}>
+              <StatusBadge>{roleLabel(profile.role)}</StatusBadge>
+              {profile.publicTeam && (
+                <Link className={styles.teamLink} to={`/teams?team=${profile.publicTeam.id}`}>
+                  <Users size={14} />
+                  {profile.publicTeam.name}
+                </Link>
+              )}
+              <span className={styles.joinDate}>
+                <CalendarDays size={14} />
+                {formatJoinDate(profile.registeredAt)}加入平台
+              </span>
+            </span>
+          </span>
+        }
+        illustration={
+          <EditorialPlate alt="个人档案年代拼贴插图" slot="profile-journal">
+            <ProfileJournalArt />
+          </EditorialPlate>
+        }
+        title={profile.userName}
+      />
+    </div>
   )
 }
 
 export function ProfileFacts({
   profile,
+  metrics,
+  overviewFailed,
   privateOverview,
   isOwnProfile,
 }: {
   profile: PublicUserProfile
+  metrics?: UserProfileMetrics
+  overviewFailed: boolean
   privateOverview?: UserPrivateOverview
   isOwnProfile: boolean
 }) {
   return (
-    <aside className={styles.factsRail}>
-      <section>
-        <span className={styles.panelEyebrow}>IDENTITY FACTS</span>
-        <h2>身份信息</h2>
+    <div className={styles.factsRail}>
+      <SurfaceCard>
+        <SectionHeader title="身份信息" />
         <dl className={styles.factList}>
-          <div>
-            <dt>平台角色</dt>
-            <dd>
-              <ShieldCheck size={15} />
-              {roleLabel(profile.role)}
-            </dd>
-          </div>
-          <div>
-            <dt>加入时间</dt>
-            <dd>{formatJoinDate(profile.registeredAt)}</dd>
-          </div>
-          <div>
-            <dt>公开战队</dt>
-            <dd>
-              {profile.publicTeam ? <Link to={`/teams?team=${profile.publicTeam.id}`}>{profile.publicTeam.name}</Link> : '暂无'}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      {profile.taughtCourses.length ? (
-        <section>
-          <span className={styles.panelEyebrow}>TEACHING</span>
-          <h2>授课课程</h2>
-          <div className={styles.taughtCourses}>
-            {profile.taughtCourses.map((course) => (
-              <Link key={course.id} to={`/training/courses/${course.id}`}>
-                <GraduationCap size={16} />
-                <span>{course.title}</span>
+          <dt>平台角色</dt>
+          <dd className={styles.factValue}>{roleLabel(profile.role)}</dd>
+          <dt>加入时间</dt>
+          <dd className={styles.factValue}>{formatJoinDate(profile.registeredAt)}</dd>
+          <dt>公开战队</dt>
+          <dd className={styles.factValue}>
+            {profile.publicTeam ? (
+              <Link className={styles.teamLink} to={`/teams?team=${profile.publicTeam.id}`}>
+                {profile.publicTeam.name}
               </Link>
+            ) : (
+              '暂无'
+            )}
+          </dd>
+        </dl>
+      </SurfaceCard>
+      {profile.taughtCourses.length > 0 && (
+        <SurfaceCard>
+          <SectionHeader title="授课课程" />
+          <HairlineList aria-label="授课课程">
+            {profile.taughtCourses.map((course) => (
+              <HairlineItem
+                key={course.id}
+                leading={<GraduationCap size={16} />}
+                title={course.title}
+                to={`/training/courses/${course.id}`}
+              />
             ))}
-          </div>
-        </section>
-      ) : null}
-
-      {isOwnProfile && privateOverview ? (
-        <section>
-          <span className={styles.panelEyebrow}>PRIVATE OVERVIEW</span>
-          <h2>我的学习摘要</h2>
-          <dl className={styles.privateFacts}>
-            <div>
-              <dt>学习中</dt>
-              <dd>{privateOverview.learningCourses}</dd>
-            </div>
-            <div>
-              <dt>已完成</dt>
-              <dd>{privateOverview.completedCourses}</dd>
-            </div>
-            <div>
-              <dt>理论交卷</dt>
-              <dd>{privateOverview.submittedTheoryAssignments}</dd>
-            </div>
-          </dl>
-          <small>本区仅本人可见</small>
-        </section>
-      ) : null}
-    </aside>
+          </HairlineList>
+        </SurfaceCard>
+      )}
+      <SurfaceCard>
+        <SectionHeader title={isOwnProfile ? '我的学习摘要' : '学习摘要'} />
+        {metrics ? (
+          <SpecStrip className={styles.metrics}>
+            <SpecItem label="参赛场次" value={metrics.gameCount} />
+            <SpecItem label="课程" value={metrics.courseCount} />
+            <SpecItem label="活跃天数" value={metrics.activeDays} />
+          </SpecStrip>
+        ) : (
+          <p className={styles.panelStatus} role="status">
+            {overviewFailed ? '学习摘要暂时无法读取。' : '正在读取学习摘要…'}
+          </p>
+        )}
+        {isOwnProfile && privateOverview && (
+          <>
+            <p className={styles.privateNote}>本区仅本人可见</p>
+            <SpecStrip className={styles.metrics}>
+              <SpecItem label="学习中" value={privateOverview.learningCourses} />
+              <SpecItem label="已完成" value={privateOverview.completedCourses} />
+              <SpecItem label="理论交卷" value={privateOverview.submittedTheoryAssignments} />
+            </SpecStrip>
+          </>
+        )}
+      </SurfaceCard>
+    </div>
   )
 }

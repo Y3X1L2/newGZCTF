@@ -7,6 +7,7 @@ import {
   theoryPaperQuestionFromBank,
   theoryPaperTotalScore,
   validateTheoryPaper,
+  validTheoryScore,
 } from './paperModel'
 
 const bankQuestion = {
@@ -28,6 +29,16 @@ describe('theory paper model', () => {
     expect(paper.questions?.[0]).toMatchObject({ sourceQuestionId: 12, score: 5, order: 1 })
     expect(theoryPaperTotalScore(paper)).toBe(5)
     expect(validateTheoryPaper(paper)).toEqual([])
+  })
+
+  it('uses the same integer score limits for batch actions and paper validation', () => {
+    for (const score of [-1, 0, 1.5, 2_147_483_648, NaN]) {
+      expect(validTheoryScore(score)).toBe(false)
+      const question = { ...theoryPaperQuestionFromBank(bankQuestion), score }
+      expect(validateTheoryPaper({ title: '测验', questions: [question] })).toHaveLength(1)
+    }
+    expect(validTheoryScore(1)).toBe(true)
+    expect(validTheoryScore(2_147_483_647)).toBe(true)
   })
 
   it('rejects empty and duplicate papers', () => {

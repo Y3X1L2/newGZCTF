@@ -25,6 +25,16 @@ describe('exerciseAdminApi', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/exercise/manage/page?Page=2&PageSize=20&Search=draft', undefined)
   })
 
+  it('sends the selected filters with server pagination', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+    vi.stubGlobal('fetch', fetchMock)
+    await exerciseAdminApi.list(' title ', 2, 50, { category: 'Web', difficulty: 'Baby', tag: 'a&b' })
+    const url = new URL(fetchMock.mock.calls[0][0], 'https://example.test')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      Page: '2', PageSize: '50', Search: 'title', Categories: 'Web', Difficulties: 'Baby', Tags: 'a&b',
+    })
+  })
+
   it('does not turn a denied management response into an empty list', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false, status: 403, json: async () => ({ title: 'Forbidden' }),

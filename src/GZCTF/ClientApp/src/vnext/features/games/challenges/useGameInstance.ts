@@ -149,11 +149,12 @@ export function useGameInstance({
     return () => window.clearInterval(timer)
   }, [kind, phase, refresh])
 
-  const create = useCallback(async () => {
-    if (!challengeId || kind === 'none' || !['idle', 'failed'].includes(phase)) return
-    setError(null)
-    provisioningStartedRef.current = Date.now()
-    setPhase('provisioning')
+  const provision = useCallback(async (replacing = false) => {
+    if (activeChallengeRef.current === challengeId) {
+      setError(null)
+      provisioningStartedRef.current = Date.now()
+      setPhase('provisioning')
+    }
     try {
       const response = await gamePlayerApi.createInstance(gameId, challengeId)
       if (activeChallengeRef.current !== challengeId) return
@@ -182,10 +183,16 @@ export function useGameInstance({
       }
     } catch (requestError) {
       if (activeChallengeRef.current !== challengeId) return
-      setError(errorMessage(requestError, '实例创建失败，请稍后重试。'))
+      provisioningStartedRef.current = null
+      const message = errorMessage(requestError, '实例创建失败，请稍后重试。')
+      setError(replacing ? `原实例已销毁，新实例创建失败。${message}` : message)
       setPhase('failed')
     }
-  }, [challenge, challengeId, gameId, kind, phase, refresh, updateChallenge])
+  }, [challenge, challengeId, gameId, kind, refresh, updateChallenge])
+
+  const create = async () => {
+    if (challengeId && kind !== 'none' && (phase === 'idle' || phase === 'failed')) await provision()
+  }
 
   const extend = useCallback(async () => {
     if (!challengeId || kind !== 'docker' || phase !== 'running') return
@@ -213,14 +220,23 @@ export function useGameInstance({
     }
   }, [challenge, challengeId, gameId, kind, phase, updateChallenge])
 
-  const destroy = useCallback(async () => {
+  const remove = async (recreate: boolean) => {
     if (!challengeId || kind === 'none' || phase === 'idle') return
+    if (recreate && (kind !== 'docker' || phase !== 'running')) return
     setError(null)
     setPhase('stopping')
     try {
       if (kind === 'windows') await gamePlayerApi.destroyVm(gameId, challengeId)
       else await gamePlayerApi.destroyContainer(gameId, challengeId)
+    } catch (requestError) {
       if (activeChallengeRef.current !== challengeId) return
+      const message = errorMessage(requestError, '实例销毁失败。')
+      setError(recreate ? `原实例销毁未获确认，未发起新建请求。${message}` : message)
+      setPhase(phase)
+      return
+    }
+
+    if (activeChallengeRef.current === challengeId) {
       setVmStatus(null)
       provisioningStartedRef.current = null
       updateChallenge({
@@ -234,13 +250,10 @@ export function useGameInstance({
           instanceEntryError: null,
         },
       })
-      setPhase('idle')
-    } catch (requestError) {
-      if (activeChallengeRef.current !== challengeId) return
-      setError(errorMessage(requestError, '实例销毁失败。'))
-      setPhase(kind === 'windows' && vmStatus ? vmPhase(vmStatus) : 'running')
+      if (!recreate) setPhase('idle')
     }
-  }, [challenge, challengeId, gameId, kind, phase, updateChallenge, vmStatus])
+    if (recreate) await provision(true)
+  }
 
   return {
     kind,
@@ -260,7 +273,8 @@ export function useGameInstance({
     busy: ['queued', 'provisioning', 'extending', 'stopping'].includes(phase),
     create,
     extend,
-    destroy,
+    destroy: () => remove(false),
+    reset: kind === 'docker' ? () => remove(true) : undefined,
     refresh,
   }
 }

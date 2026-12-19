@@ -1,0 +1,8 @@
+.summary {
+  min-width: 0;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yn-space-2);
+}

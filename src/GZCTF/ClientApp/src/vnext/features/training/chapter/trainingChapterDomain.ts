@@ -1,4 +1,9 @@
-import { TheoryAnswerSheetStatus, TrainingCourseChapterModel, TrainingCourseProgressStatus } from '@Api'
+import {
+  TheoryAnswerSheetStatus,
+  type TrainingCourseChallengeModel,
+  TrainingCourseChapterModel,
+  TrainingCourseProgressStatus,
+} from '@Api'
 
 export function chapterDepth(chapter: TrainingCourseChapterModel, chapters: TrainingCourseChapterModel[]) {
   const parents = new Map(chapters.filter((item) => item.id !== undefined).map((item) => [item.id as number, item]))
@@ -45,4 +50,16 @@ export function trainingChapterProgress(chapter: TrainingCourseChapterModel) {
     completed,
     blockingConditions: challengesSatisfied && theorySatisfied,
   }
+}
+
+export function labTitle(lab: TrainingCourseChallengeModel) {
+  return lab.displayTitle || lab.title || `实验 ${lab.exerciseChallengeId}`
+}
+
+export function labAnchor(lab: TrainingCourseChallengeModel) {
+  return `chapter-lab-${lab.exerciseChallengeId}`
+}
+
+export function nextLab(labs: TrainingCourseChallengeModel[]) {
+  return labs.find((item) => item.isRequired && !item.solved) ?? labs.find((item) => !item.solved)
 }

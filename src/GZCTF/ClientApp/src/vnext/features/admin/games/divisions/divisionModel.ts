@@ -5,6 +5,7 @@ import {
   GamePermission,
   GameType,
 } from '@Api'
+import { hasGameSection } from '../gameSections'
 
 export interface PermissionOption {
   value: GamePermission
@@ -47,7 +48,7 @@ export function toggleGamePermission(mask: number, permission: GamePermission, e
 }
 
 export function permissionsForGameType(gameType?: GameType) {
-  const ctf = gameType === GameType.Jeopardy || gameType === GameType.Mixed
+  const ctf = hasGameSection(gameType, 'challenges')
   return permissionOptions.filter((option) => ctf || !option.challengeScoped)
 }
 

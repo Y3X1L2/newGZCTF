@@ -1,5 +1,6 @@
-import { ExternalLink, RotateCcw, Search, Undo2 } from 'lucide-react'
+import { ExternalLink, RotateCcw, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { SearchInput } from '../../../shared/Toolbar'
 import { ActionButton } from '../../../shared/Interaction'
 import { AwdpInstance, checkerMeta } from '../../awdp/awdpDomain'
 import styles from './AwdpWorkspace.module.css'
@@ -33,16 +34,7 @@ export function AwdpServiceTable({
           <h2>可攻击服务</h2>
           <p>仅可管理本队实例。</p>
         </div>
-        <label className={styles.searchBox}>
-          <Search size={16} />
-          <input
-            aria-label="搜索 AWDP 服务"
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder="服务、战队或地址"
-            type="search"
-            value={query}
-          />
-        </label>
+        <SearchInput className={styles.searchBox} label="搜索 AWDP 服务" onValueChange={setQuery} placeholder="服务、战队或地址" value={query} />
       </header>
       <div className={styles.tableViewport}>
         <table className={styles.serviceTable}>

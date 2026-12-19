@@ -1,53 +1,75 @@
 import { Save, Trash2 } from 'lucide-react'
-import { FormEvent, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { TrainingArticleContentType, TrainingCourseChapterEditModel, TrainingCourseVideoProvider } from '@Api'
-import { FileField, SelectField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDialog } from '../../../../shared/Interaction'
-import { MarkdownContent } from '../../../../shared/MarkdownContent'
+import { FormEvent, useState } from 'react'
+import { useOutletContext, useParams, useSearchParams } from 'react-router'
+import {
+  TrainingArticleContentType,
+  TrainingCourseChapterEditModel,
+  type TrainingCourseChapterModel,
+  TrainingCourseVideoProvider,
+} from '@Api'
+import { MarkdownEditor, NumericField } from '../../../../shared'
+import { FileField, PopoverField, TextAreaField, TextField, ToggleField } from '../../../../shared/FormControls'
+import { ActionButton, InlineFeedback, VNextConfirmDialog } from '../../../../shared/Interaction'
+import { EditorActionBar, EditorSection } from '../../../../shared/Layout'
 import { DataState, StatusPill } from '../../../../shared/Primitives'
 import { errorMessage } from '../../../../shared/errors'
 import { useVNextPageTitle } from '../../../../shared/useVNextPageTitle'
-import { EditorActionBar, EditorSection, TrainingEditorShell } from '../TrainingEditorShell'
-import {
-  trainingAdminApi,
-  uploadTrainingAsset,
-  useTrainingAdminChapter,
-  useTrainingAdminCourse,
-} from '../trainingAdminApi'
+import { AdminSections, useAdminSection } from '../../../admin/shared/AdminSections'
+import { AdminDangerRow } from '../../../admin/shared/AdminWorkbench'
+import layout from '../../../admin/shared/EditorLayout.module.css'
+import { useAdminListBack } from '../../../admin/shared/useAdminListNavigation'
+import { useUnsavedChangesWarning } from '../../../admin/shared/useUnsavedChangesWarning'
+import { trainingAdminApi, uploadTrainingAsset } from '../../api/trainingAdminApi'
+import { courseRoot, type CourseContext } from '../../course/courseRoutes'
+import { CourseChallengesPanel } from '../../course/management/CourseChallengesPanel'
+import { chapterOutline } from '../../training'
+import { TrainingEditorShell } from '../TrainingEditorShell'
+import { ChapterQuiz } from '../theory/TrainingTheoryPaperEditorPage'
 import styles from './TrainingChapterEditorPage.module.css'
 
-const emptyDraft = (): TrainingCourseChapterEditModel => ({
-  parentId: null,
-  title: '',
-  summary: '',
-  content: '',
-  contentType: TrainingArticleContentType.Markdown,
-  completionPolicy: {
-    requireContentRead: true,
-    requireAllRequiredChallenges: true,
-    requiredChallengeCount: 0,
-    theoryPassRate: 80,
-  },
-  videoProvider: TrainingCourseVideoProvider.None,
-  videoUrl: null,
-  videoFileHash: null,
-  order: 1,
-  isPublished: true,
-})
+function chapterDraft(chapter: TrainingCourseChapterModel | undefined, order: number): TrainingCourseChapterEditModel {
+  return {
+    parentId: chapter?.parentId ?? null,
+    title: chapter?.title ?? '',
+    summary: chapter?.summary ?? '',
+    content: chapter?.content ?? '',
+    contentType: chapter?.contentType ?? TrainingArticleContentType.Markdown,
+    completionPolicy: {
+      requireContentRead: chapter?.completionPolicy?.requireContentRead ?? true,
+      requireAllRequiredChallenges: chapter?.completionPolicy?.requireAllRequiredChallenges ?? true,
+      requiredChallengeCount: chapter?.completionPolicy?.requiredChallengeCount ?? 0,
+      theoryPassRate: chapter?.completionPolicy?.theoryPassRate ?? 80,
+    },
+    videoProvider: chapter?.videoProvider ?? TrainingCourseVideoProvider.None,
+    videoUrl: chapter?.videoUrl ?? null,
+    videoFileHash: null,
+    order: chapter?.order ?? order,
+    isPublished: chapter?.isPublished ?? true,
+  }
+}
+
+const tabs = [
+  { id: 'text', label: '讲义' },
+  { id: 'labs', label: '章节实验' },
+  { id: 'quiz', label: '课后测验' },
+  { id: 'conditions', label: '完成条件' },
+] as const
 
 export function TrainingChapterEditorPage() {
-  const { courseId, chapterId } = useParams()
-  const navigate = useNavigate()
-  const courseNumber = Number(courseId)
+  const { chapterId } = useParams()
+  const { course, refresh } = useOutletContext<CourseContext>()
+  const courseNumber = course.id
   const chapterNumber = Number(chapterId)
-  const validCourse = Number.isInteger(courseNumber) && courseNumber > 0
   const editing = Number.isInteger(chapterNumber) && chapterNumber > 0
-  const courseRequest = useTrainingAdminCourse(courseNumber, validCourse)
-  const chapterRequest = useTrainingAdminChapter(courseNumber, chapterNumber, validCourse && editing)
-  const course = courseRequest.data
-  const chapter = chapterRequest.data
-  const [draft, setDraft] = useState<TrainingCourseChapterEditModel>(emptyDraft)
+  const [params] = useSearchParams()
+  const sections = editing ? tabs : tabs.filter((tab) => tab.id === 'text' || tab.id === 'conditions')
+  const { section, select } = useAdminSection(sections, 'text', 'section')
+  const [quizOpened, setQuizOpened] = useState(section === 'quiz')
+  // 学员章节接口会记录学习进度，编辑器只读取管理工作台的课程详情。
+  const chapter = editing ? course.chapters?.find((item) => item.id === chapterNumber) : undefined
+  const hasVideo = chapter?.videoProvider === TrainingCourseVideoProvider.LocalFile && Boolean(chapter.videoFileUrl)
+  const [edited, setDraft] = useState<TrainingCourseChapterEditModel | null>(null)
+  const draft = edited ?? chapterDraft(chapter, (course.chapters?.length ?? 0) + 1)
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -58,48 +80,43 @@ export function TrainingChapterEditorPage() {
     field: Key,
     value: TrainingCourseChapterEditModel[Key]
   ) => {
-    setDraft((current) => ({ ...current, [field]: value }))
+    setDraft({ ...draft, [field]: value })
   }
 
   useVNextPageTitle(editing ? `编辑 ${chapter?.title || '章节'}` : '添加章节')
 
-  useEffect(() => {
-    if (!course || editing) return
-    setDraft((current) => ({ ...current, order: (course.chapters?.length ?? 0) + 1 }))
-  }, [course, editing])
+  const release = useUnsavedChangesWarning(Boolean(edited || videoFile))
 
-  useEffect(() => {
-    if (!chapter || !editing) return
-    setDraft({
-      parentId: chapter.parentId ?? null,
-      title: chapter.title ?? '',
-      summary: chapter.summary ?? '',
-      content: chapter.content ?? '',
-      contentType: chapter.contentType ?? TrainingArticleContentType.Markdown,
-      completionPolicy: {
-        requireContentRead: chapter.completionPolicy?.requireContentRead ?? true,
-        requireAllRequiredChallenges: chapter.completionPolicy?.requireAllRequiredChallenges ?? true,
-        requiredChallengeCount: chapter.completionPolicy?.requiredChallengeCount ?? 0,
-        theoryPassRate: chapter.completionPolicy?.theoryPassRate ?? 80,
-      },
-      videoProvider: chapter.videoProvider ?? TrainingCourseVideoProvider.None,
-      videoUrl: chapter.videoUrl ?? null,
-      videoFileHash: null,
-      order: chapter.order ?? 1,
-      isPublished: chapter.isPublished ?? true,
-    })
-  }, [chapter, editing])
+  const { back, returnToList } = useAdminListBack(courseRoot(courseNumber) + '/chapters', params.get('from') === 'quizzes' ? '?tab=quizzes' : '')
+  const returnToCourse = () => {
+    release()
+    returnToList()
+  }
 
-  const returnToCourse = () => navigate(`/training/courses/${courseNumber}?tab=chapters`)
+  const policy = draft.completionPolicy ?? {}
+  function updatePolicy(changes: Partial<typeof policy>) {
+    updateDraftField('completionPolicy', { ...policy, ...changes })
+  }
 
   const save = async (event?: FormEvent) => {
     event?.preventDefault()
     const title = draft.title.trim()
     if (!title) {
+      select('text')
       setTitleError('请输入章节名称。')
       return
     }
 
+    if (!draft.order || policy.theoryPassRate == null || policy.theoryPassRate > 100) {
+      select(!draft.order ? 'text' : 'conditions')
+      setFeedback({ tone: 'danger', message: !draft.order ? '排序至少为 1。' : '请填写 0 至 100 之间的通过线。' })
+      return
+    }
+    if (draft.videoProvider === TrainingCourseVideoProvider.LocalFile && !videoFile && !hasVideo) {
+      select('text')
+      setFeedback({ tone: 'danger', message: '请选择本地视频文件。' })
+      return
+    }
     setSaving(true)
     setFeedback(null)
     setTitleError(null)
@@ -116,18 +133,12 @@ export function TrainingChapterEditorPage() {
         videoUrl:
           draft.videoProvider === TrainingCourseVideoProvider.ExternalUrl ? draft.videoUrl?.trim() || null : null,
         videoFileHash: draft.videoProvider === TrainingCourseVideoProvider.LocalFile ? (videoFileHash ?? null) : null,
-        order: Math.max(1, Number(draft.order) || 1),
-        completionPolicy: {
-          requireContentRead: draft.completionPolicy?.requireContentRead ?? true,
-          requireAllRequiredChallenges: draft.completionPolicy?.requireAllRequiredChallenges ?? true,
-          requiredChallengeCount: Math.max(0, Number(draft.completionPolicy?.requiredChallengeCount) || 0),
-          theoryPassRate: Math.min(100, Math.max(0, Number(draft.completionPolicy?.theoryPassRate) || 0)),
-        },
+        completionPolicy: { ...policy, requiredChallengeCount: policy.requiredChallengeCount ?? 0 },
       }
 
       if (editing) await trainingAdminApi.updateChapter(courseNumber, chapterNumber, payload)
       else await trainingAdminApi.createChapter(courseNumber, payload)
-      await courseRequest.mutate()
+      await refresh()
       returnToCourse()
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '章节保存失败。') })
@@ -141,268 +152,244 @@ export function TrainingChapterEditorPage() {
     setSaving(true)
     try {
       await trainingAdminApi.deleteChapter(courseNumber, chapterNumber)
+      await refresh()
       returnToCourse()
     } catch (requestError) {
       setFeedback({ tone: 'danger', message: errorMessage(requestError, '章节删除失败。') })
-      setDeleteOpen(false)
       setSaving(false)
     }
   }
 
-  if (!validCourse) return <DataState description="课程编号不是有效数字。" title="课程参数错误" />
-  if (!course || (editing && !chapter)) {
-    if (!courseRequest.error && (!editing || !chapterRequest.error)) {
-      return <DataState loading title="编辑器加载中" />
-    }
-    return <DataState description="课程或章节不存在，或当前账户没有访问权限。" title="无法打开章节编辑器" />
+  const backNav = { ...back, disabled: saving, label: '返回章节编排' }
+  let unavailable
+  if (chapterId !== undefined && !editing) unavailable = <DataState title="编号无效" />
+  else if (!course.canEdit) {
+    unavailable = <DataState description="只有课程授课教师、课程创建者和管理员可以维护章节。" title="没有章节编辑权限" />
+  } else if (editing && !chapter) {
+    unavailable = (
+      <DataState
+        title="无法打开章节编辑器"
+        description="当前课程中找不到这个章节。"
+        action={<ActionButton onClick={async () => { await refresh() }}>刷新课程</ActionButton>}
+      />
+    )
   }
-  if (!course.canEdit) {
-    return <DataState description="只有课程授课教师、课程创建者和管理员可以维护章节。" title="没有章节编辑权限" />
-  }
+  if (unavailable) return <TrainingEditorShell back={backNav}>{unavailable}</TrainingEditorShell>
 
-  const policy = draft.completionPolicy ?? {}
+  const outline = chapterOutline(course)
+  const number = outline.find((item) => item.id === chapterNumber)?.number
+  const parents = outline.filter((item) => item.id !== chapterNumber && !item.number.startsWith(number + '.'))
 
   return (
     <TrainingEditorShell
-      backLabel="返回课程章节"
-      backTo={`/training/courses/${courseNumber}?tab=chapters`}
-      eyebrow="CHAPTER WORKSPACE"
-      meta={
-        <StatusPill tone={draft.isPublished ? 'success' : 'warning'}>
-          {draft.isPublished ? '发布后可见' : '教师草稿'}
-        </StatusPill>
+      meta={!draft.isPublished && <StatusPill tone="warning">教师草稿</StatusPill>}
+      back={backNav}
+      title={editing ? chapter?.title || '编辑章节' : '添加章节'}
+      actions={
+        <AdminSections
+          label="章节分区"
+          sections={sections}
+          section={section}
+          onChange={(key) => {
+            if (key === 'quiz') setQuizOpened(true)
+            select(key)
+          }}
+        />
       }
-      title={editing ? '编辑章节' : '添加章节'}
     >
-      {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
-      <form className={styles.form} onSubmit={(event) => void save(event)}>
-        <div className={styles.editorGrid}>
-          <div className={styles.editorColumn}>
-            <EditorSection title="章节信息">
-              <div className={styles.stack}>
-                <TextField
-                  error={titleError}
-                  label="章节名称"
-                  maxLength={128}
-                  onValueChange={(value) => updateDraftField('title', value)}
-                  placeholder="例如：SSTI 原理与实验"
-                  required
-                  value={draft.title}
-                />
-                <TextAreaField
-                  label="章节摘要"
-                  maxLength={512}
-                  onValueChange={(value) => updateDraftField('summary', value)}
-                  rows={3}
-                  value={draft.summary}
-                />
-                <div className={styles.twoColumns}>
-                  <SelectField
-                    label="上级章节"
-                    onValueChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        parentId: value ? Number(value) : null,
-                      }))
-                    }
-                    value={draft.parentId ?? ''}
-                  >
-                    <option value="">无上级章节</option>
-                    {(course.chapters ?? [])
-                      .filter((item) => item.id && item.id !== chapterNumber)
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.title}
-                        </option>
-                      ))}
-                  </SelectField>
-                  <TextField
-                    label="排序"
-                    min={1}
-                    onValueChange={(value) => updateDraftField('order', Number(value))}
-                    type="number"
-                    value={draft.order ?? 1}
-                  />
-                </div>
-                <ToggleField
-                  checked={draft.isPublished ?? true}
-                  description="未发布章节仅课程教师和管理员可见。"
-                  label="发布章节"
-                  onChange={(checked) => setDraft((current) => ({ ...current, isPublished: checked }))}
-                />
-              </div>
-            </EditorSection>
-
-            <EditorSection description="支持 Markdown。" title="知识正文">
-              <div className={styles.stack}>
-                <SelectField
-                  label="正文格式"
-                  onValueChange={(value) => updateDraftField('contentType', value as TrainingArticleContentType)}
-                  value={draft.contentType}
-                >
-                  <option value={TrainingArticleContentType.Markdown}>Markdown</option>
-                  <option value={TrainingArticleContentType.Html}>HTML</option>
-                </SelectField>
-                <TextAreaField
-                  label="章节内容"
-                  onValueChange={(value) => updateDraftField('content', value)}
-                  placeholder="# 本章目标"
-                  rows={28}
-                  value={draft.content}
-                />
-              </div>
-            </EditorSection>
-
-            <EditorSection title="教学视频">
-              <div className={styles.stack}>
-                <SelectField
-                  label="视频来源"
-                  onValueChange={(value) => updateDraftField('videoProvider', value as TrainingCourseVideoProvider)}
-                  value={draft.videoProvider}
-                >
-                  <option value={TrainingCourseVideoProvider.None}>不配置视频</option>
-                  <option value={TrainingCourseVideoProvider.ExternalUrl}>外部视频地址</option>
-                  <option value={TrainingCourseVideoProvider.LocalFile}>上传本地视频</option>
-                </SelectField>
-                {draft.videoProvider === TrainingCourseVideoProvider.ExternalUrl ? (
-                  <TextField
-                    label="视频地址"
-                    onValueChange={(value) => updateDraftField('videoUrl', value)}
-                    placeholder="https://..."
-                    type="url"
-                    value={draft.videoUrl ?? ''}
-                  />
-                ) : null}
-                {draft.videoProvider === TrainingCourseVideoProvider.LocalFile ? (
-                  <FileField
-                    accept="video/*"
-                    hint={videoFile ? `待上传：${videoFile.name}` : editing ? '不重新选择则保留现有视频。' : undefined}
-                    label="本地视频文件"
-                    onChange={setVideoFile}
-                  />
-                ) : null}
-              </div>
-            </EditorSection>
-
-            <EditorSection title="完成条件">
-              <div className={styles.stack}>
-                <ToggleField
-                  checked={policy.requireContentRead ?? true}
-                  description="要求学生阅读到章节末尾。"
-                  label="要求完成正文阅读"
-                  onChange={(checked) =>
-                    setDraft((current) => ({
-                      ...current,
-                      completionPolicy: { ...current.completionPolicy, requireContentRead: checked },
-                    }))
-                  }
-                />
-                <ToggleField
-                  checked={policy.requireAllRequiredChallenges ?? true}
-                  description="标记为必做的实例题必须全部完成。"
-                  label="要求完成必做实验"
-                  onChange={(checked) =>
-                    setDraft((current) => ({
-                      ...current,
-                      completionPolicy: { ...current.completionPolicy, requireAllRequiredChallenges: checked },
-                    }))
-                  }
-                />
-                <div className={styles.twoColumns}>
-                  <TextField
-                    hint="为 0 时只按必做标记判断。"
-                    label="最低实验数量"
-                    min={0}
-                    onValueChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        completionPolicy: {
-                          ...current.completionPolicy,
-                          requiredChallengeCount: Number(value),
-                        },
-                      }))
-                    }
-                    type="number"
-                    value={policy.requiredChallengeCount ?? 0}
-                  />
-                  <TextField
-                    hint="未配置理论试卷时不会阻塞章节完成。"
-                    label="理论通过线 (%)"
-                    max={100}
-                    min={0}
-                    onValueChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        completionPolicy: {
-                          ...current.completionPolicy,
-                          theoryPassRate: Number(value),
-                        },
-                      }))
-                    }
-                    type="number"
-                    value={policy.theoryPassRate ?? 80}
-                  />
-                </div>
-              </div>
-            </EditorSection>
-          </div>
-
-          <aside className={styles.previewColumn}>
-            <header>
-              <span>LIVE PREVIEW</span>
-              <h2>{draft.title || '未命名章节'}</h2>
-              {draft.summary ? <p>{draft.summary}</p> : null}
-            </header>
-            <MarkdownContent source={draft.content || '暂无章节内容。'} />
-          </aside>
+      {section === 'labs' && (
+        <CourseChallengesPanel course={course} chapterId={chapterNumber} onCourseChanged={refresh} />
+      )}
+      {editing && (section === 'quiz' || quizOpened) && (
+        <div hidden={section !== 'quiz'}>
+          <ChapterQuiz
+            courseId={courseNumber}
+            chapterId={chapterNumber}
+            title={chapter?.title || '本章'}
+            refresh={refresh}
+          />
         </div>
+      )}
+      {(section === 'text' || section === 'conditions') && (
+        <>
+          {feedback ? <InlineFeedback tone={feedback.tone}>{feedback.message}</InlineFeedback> : null}
+          <form className={layout.stack} onSubmit={(event) => void save(event)}>
+            {section === 'text' && (
+              <>
+                <EditorSection title="章节信息">
+                  <div className={layout.stack}>
+                    <TextField
+                      error={titleError}
+                      label="章节名称"
+                      maxLength={128}
+                      onValueChange={(value) => updateDraftField('title', value)}
+                      placeholder="例如：SSTI 原理与实验"
+                      required
+                      value={draft.title}
+                    />
+                    <TextAreaField
+                      className={styles.source}
+                      label="章节摘要"
+                      maxLength={512}
+                      onValueChange={(value) => updateDraftField('summary', value)}
+                      rows={3}
+                      value={draft.summary}
+                    />
+                    <div className={layout.pair}>
+                      <PopoverField
+                        label="上级章节"
+                        value={String(draft.parentId ?? '')}
+                        onChange={(value) => updateDraftField('parentId', value ? Number(value) : null)}
+                        options={[
+                          { value: '', label: '无上级章节' },
+                          ...parents.map((item) => ({
+                            value: String(item.id),
+                            label: item.title || item.number,
+                          })),
+                        ]}
+                      />
+                      <NumericField
+                        label="排序"
+                        onValueChange={(value) => updateDraftField('order', value ? Number(value) : undefined)}
+                        value={draft.order ?? ''}
+                      />
+                    </div>
+                    <ToggleField
+                      checked={draft.isPublished ?? true}
+                      description="未发布章节仅课程教师和管理员可见。"
+                      label="发布章节"
+                      onChange={(checked) => updateDraftField('isPublished', checked)}
+                    />
+                  </div>
+                </EditorSection>
 
-        {editing ? (
-          <EditorSection description="删除章节不会自动删除课程题库中的题目，但会解除章节内容关系。" title="危险操作">
-            <div className={styles.deleteRow}>
-              <div>
-                <strong>删除当前章节</strong>
-                <p>已有学习记录或关联内容时可能无法删除。</p>
-              </div>
-              <ActionButton icon={<Trash2 size={16} />} onClick={() => setDeleteOpen(true)} tone="danger" type="button">
-                删除章节
+                <EditorSection description="支持 Markdown。" title="知识正文">
+                  <div className={layout.stack}>
+                    <PopoverField
+                      label="正文格式"
+                      onChange={(value) => updateDraftField('contentType', value as TrainingArticleContentType)}
+                      value={String(draft.contentType ?? '')}
+                      options={[
+                        { value: TrainingArticleContentType.Markdown, label: 'Markdown' },
+                        { value: TrainingArticleContentType.Html, label: 'HTML' },
+                      ]}
+                    />
+                    <MarkdownEditor
+                      emptyPreview="暂无章节内容。"
+                      label="章节内容"
+                      onValueChange={(value) => updateDraftField('content', value)}
+                      placeholder="# 本章目标"
+                      rows={16}
+                      value={draft.content}
+                    />
+                  </div>
+                </EditorSection>
+
+                <EditorSection title="教学视频">
+                  <div className={layout.stack}>
+                    <PopoverField
+                      label="视频来源"
+                      onChange={(value) => updateDraftField('videoProvider', value as TrainingCourseVideoProvider)}
+                      value={String(draft.videoProvider ?? '')}
+                      options={[
+                        { value: TrainingCourseVideoProvider.None, label: '不配置视频' },
+                        { value: TrainingCourseVideoProvider.ExternalUrl, label: '外部视频地址' },
+                        { value: TrainingCourseVideoProvider.LocalFile, label: '上传本地视频' },
+                      ]}
+                    />
+                    {draft.videoProvider === TrainingCourseVideoProvider.ExternalUrl ? (
+                      <TextField
+                        label="视频地址"
+                        onValueChange={(value) => updateDraftField('videoUrl', value)}
+                        placeholder="https://..."
+                        type="url"
+                        value={draft.videoUrl ?? ''}
+                      />
+                    ) : null}
+                    {draft.videoProvider === TrainingCourseVideoProvider.LocalFile ? (
+                      <FileField
+                        accept="video/*"
+                        file={videoFile}
+                        hint={!videoFile && hasVideo ? '不重新选择则保留现有视频。' : undefined}
+                        label="本地视频文件"
+                        onChange={setVideoFile}
+                      />
+                    ) : null}
+                  </div>
+                </EditorSection>
+              </>
+            )}
+            {section === 'conditions' && (
+              <EditorSection title="完成条件">
+                <div className={layout.stack}>
+                  <ToggleField
+                    checked={policy.requireContentRead ?? true}
+                    description="要求学生阅读到章节末尾。"
+                    label="要求完成正文阅读"
+                    onChange={(checked) => updatePolicy({ requireContentRead: checked })}
+                  />
+                  <ToggleField
+                    checked={policy.requireAllRequiredChallenges ?? true}
+                    description="标记为必做的实例题必须全部完成。"
+                    label="要求完成必做实验"
+                    onChange={(checked) => updatePolicy({ requireAllRequiredChallenges: checked })}
+                  />
+                  <div className={layout.pair}>
+                    <NumericField
+                      hint="为 0 时只按必做标记判断。"
+                      label="最低实验数量"
+                      onValueChange={(value) =>
+                        updatePolicy({ requiredChallengeCount: value ? Number(value) : undefined })
+                      }
+                      value={policy.requiredChallengeCount ?? ''}
+                    />
+                    <NumericField
+                      hint="未配置理论试卷时不会阻塞章节完成。"
+                      label="理论通过线 (%)"
+                      onValueChange={(value) => updatePolicy({ theoryPassRate: value ? Number(value) : undefined })}
+                      value={policy.theoryPassRate ?? ''}
+                    />
+                  </div>
+                </div>
+              </EditorSection>
+            )}
+
+            {editing && section === 'text' ? (
+              <EditorSection
+                description="删除章节不会自动删除课程题库中的题目，但会解除章节内容关系。"
+                title="危险操作"
+              >
+                <AdminDangerRow title="删除当前章节" description="已有学习记录或关联内容时可能无法删除。">
+                  <ActionButton
+                    icon={<Trash2 size={16} />}
+                    onClick={() => setDeleteOpen(true)}
+                    tone="danger"
+                    type="button"
+                  >
+                    删除章节
+                  </ActionButton>
+                </AdminDangerRow>
+              </EditorSection>
+            ) : null}
+
+            <EditorActionBar status={null}>
+              <ActionButton loading={saving} disabled={saving} icon={<Save size={17} />} tone="primary" type="submit">
+                {saving ? '正在保存' : editing ? '保存章节' : '创建章节'}
               </ActionButton>
-            </div>
-          </EditorSection>
-        ) : null}
+            </EditorActionBar>
+          </form>
+        </>
+      )}
 
-        <EditorActionBar status={feedback?.message || '保存成功后返回课程章节列表。'}>
-          <ActionButton loading={saving} disabled={saving} icon={<Save size={17} />} tone="primary" type="submit">
-            {saving ? '正在保存' : editing ? '保存章节' : '创建章节'}
-          </ActionButton>
-        </EditorActionBar>
-      </form>
-
-      <VNextDialog
+      <VNextConfirmDialog
         description="该操作不可撤销。建议先将章节设为未发布，确认不再使用后再删除。"
-        eyebrow="DANGER ZONE"
-        footer={
-          <>
-            <ActionButton onClick={() => setDeleteOpen(false)} type="button">
-              取消
-            </ActionButton>
-            <ActionButton
-              disabled={saving}
-              icon={<Trash2 size={16} />}
-              onClick={() => deleteChapter()}
-              tone="danger"
-              type="button"
-            >
-              {saving ? '正在删除' : '确认删除'}
-            </ActionButton>
-          </>
-        }
         onClose={() => setDeleteOpen(false)}
         open={deleteOpen}
         title={`删除章节“${chapter?.title ?? ''}”`}
-      >
-        <InlineFeedback tone="danger">章节正文、完成条件和章节关联将被删除。</InlineFeedback>
-      </VNextDialog>
+        confirmLabel="确认删除"
+        message="章节正文、完成条件和章节关联将被删除。"
+        onConfirm={deleteChapter}
+      />
     </TrainingEditorShell>
   )
 }

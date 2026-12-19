@@ -11,14 +11,14 @@
     <IsPackable>false</IsPackable>
     <SpaRoot>ClientApp\</SpaRoot>
     <FrontendBuildMode Condition="'$(FrontendBuildMode)' == ''">Source</FrontendBuildMode>
-    <FrontendArtifactDir Condition="'$(FrontendArtifactDir)' == ''">$(SpaRoot)build\</FrontendArtifactDir>
+    <FrontendArtifactDir Condition="'$(FrontendBuildMode)' == 'Source' Or '$(FrontendArtifactDir)' == ''">$(SpaRoot)build\</FrontendArtifactDir>
     <DefaultItemExcludes>$(DefaultItemExcludes);$(SpaRoot)node_modules\**</DefaultItemExcludes>
     <UserSecretsId>291cc810-6142-49a5-8134-1175254665a9</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
     <SpaProxyServerUrl>http://localhost:63000</SpaProxyServerUrl>
-    <SpaProxyLaunchCommand>npm run dev -- --host</SpaProxyLaunchCommand>
+    <SpaProxyLaunchCommand>pnpm dev --host</SpaProxyLaunchCommand>
     <Configurations>Debug;Release</Configurations>
     <ReleaseVersion>1.8.3</ReleaseVersion>
     <WarningLevel>4</WarningLevel>
@@ -127,67 +127,30 @@
     </None>
   </ItemGroup>
 
-  <Target Name="DetectNodeEnv">
-    <!-- Ensure Node.js is installed -->
-    <Exec Command="node --version" ContinueOnError="true">
-      <Output TaskParameter="ExitCode" PropertyName="ErrorCode" />
-    </Exec>
-    <Error Condition="'$(ErrorCode)' != '0'" Text="Node.js is required to build and run this project. To continue, please install Node.js from https://nodejs.org/, and then restart your command prompt or IDE." />
-
-    <PropertyGroup>
-      <NodePackageManager>pnpm</NodePackageManager>
-      <NodePackageInstallArgs></NodePackageInstallArgs>
-    </PropertyGroup>
-
-    <!-- Check if pnpm is installed -->
-    <Exec Command="pnpm --version" ContinueOnError="true">
-      <Output TaskParameter="ExitCode" PropertyName="ErrorCode" />
-    </Exec>
-
-    <!-- Fallback to npm if pnpm is not installed -->
-    <PropertyGroup Condition="'$(ErrorCode)' != '0'">
-      <NodePackageManager>npm</NodePackageManager>
-      <NodePackageInstallArgs>--legacy-peer-deps</NodePackageInstallArgs>
-    </PropertyGroup>
-    <Message Condition="'$(NodePackageManager)' == 'npm'" Importance="high" Text="Falling back to npm for dependency management. For better performance, consider installing pnpm from https://pnpm.io/installation/." />
+  <Target Name="InstallFrontend">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm install --frozen-lockfile" />
   </Target>
 
-  <Target Name="DebugEnsureNodeEnv" BeforeTargets="Build" DependsOnTargets="DetectNodeEnv" Condition=" '$(Configuration)' == 'Debug' And !Exists('$(SpaRoot)node_modules') ">
-    <Exec Command="$(NodePackageManager) --version" ContinueOnError="true">
-      <Output TaskParameter="ExitCode" PropertyName="ErrorCode" />
-    </Exec>
-    <Error Condition="'$(ErrorCode)' != '0'" Text="pnpm is required to build and run this project. To continue, please install pnpm from https://pnpm.io/installation/, and then restart your command prompt or IDE." />
+  <Target Name="DebugEnsureNodeEnv" BeforeTargets="Build" DependsOnTargets="InstallFrontend"
+          Condition="'$(Configuration)' == 'Debug' And '$(FrontendBuildMode)' == 'Source' And !Exists('$(SpaRoot)node_modules')" />
 
-    <Message Importance="high" Text="Restoring dependencies using '$(NodePackageManager)'. This may take several minutes..." />
-    <Exec WorkingDirectory="$(SpaRoot)" Command="$(NodePackageManager) install $(NodePackageInstallArgs)" />
-  </Target>
-
-  <ItemGroup Condition="'$(FrontendBuildMode)' == 'Artifact' Or '$(FrontendBuildMode)' == 'Skip'">
-    <Content Remove="wwwroot\index.html" />
-    <Content Remove="wwwroot\static\**" />
-    <Content Remove="wwwroot\frontend-manifest.json" />
+  <!-- Only the selected build may supply the SPA, even in a checkout with stale assets. -->
+  <ItemGroup>
+    <Content Remove="wwwroot\**" />
   </ItemGroup>
 
-  <Target Name="PublishFrontend" AfterTargets="ComputeFilesToPublish" DependsOnTargets="DetectNodeEnv" Condition="'$(FrontendBuildMode)' == 'Source'">
-    <!-- As part of publishing, ensure the JS resources are freshly built in production mode -->
-    <Exec WorkingDirectory="$(SpaRoot)" Command="$(NodePackageManager) install $(NodePackageInstallArgs)" />
-    <Exec WorkingDirectory="$(SpaRoot)" Command="$(NodePackageManager) run build" />
-
-    <!-- Include the newly-built files in the publish output -->
-    <ItemGroup>
-      <DistFiles Include="$(SpaRoot)build\**" />
-      <ResolvedFileToPublish Include="@(DistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
-        <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-      </ResolvedFileToPublish>
-    </ItemGroup>
+  <Target Name="BuildFrontend" DependsOnTargets="InstallFrontend" Condition="'$(FrontendBuildMode)' == 'Source'">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="pnpm build:artifact" />
   </Target>
 
-  <Target Name="PublishFrontendArtifact" AfterTargets="ComputeFilesToPublish" Condition="'$(FrontendBuildMode)' == 'Artifact'">
-    <Error Condition="!Exists('$(FrontendArtifactDir)index.html')" Text="Frontend artifact was not found at $(FrontendArtifactDir). Run pnpm build:artifact or set FrontendArtifactDir." />
+  <Target Name="PublishFrontend" AfterTargets="ComputeFilesToPublish" DependsOnTargets="BuildFrontend"
+          Condition="'$(FrontendBuildMode)' != 'Skip'">
+    <Error Condition="'$(FrontendBuildMode)' != 'Source' And '$(FrontendBuildMode)' != 'Artifact'"
+           Text="FrontendBuildMode must be Source, Artifact or Skip." />
+    <Error Condition="!Exists('$(FrontendArtifactDir)/index.html') Or !Exists('$(FrontendArtifactDir)/frontend-manifest.json')"
+           Text="Expected a complete ClientApp build in $(FrontendArtifactDir)." />
     <ItemGroup>
-      <FrontendArtifactFiles Include="$(FrontendArtifactDir)**" />
+      <FrontendArtifactFiles Include="$(FrontendArtifactDir)/**" />
       <ResolvedFileToPublish Include="@(FrontendArtifactFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
         <RelativePath>wwwroot\%(RecursiveDir)%(FileName)%(Extension)</RelativePath>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

@@ -1,0 +1,169 @@
+.specStrip {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  gap: var(--yn-space-4) var(--yn-space-6);
+}
+
+.specItem {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  padding-top: var(--yn-space-3);
+  border-top: 1px solid var(--spec-tone, var(--yn-color-border-strong));
+}
+
+.specStrip[data-density='comfortable'] .specItem {
+  gap: 8px;
+  padding-top: var(--yn-space-4);
+}
+
+.specItem[data-tone='success'] {
+  --spec-tone: var(--yn-color-brand);
+}
+
+.specItem[data-tone='info'] {
+  --spec-tone: var(--yn-color-info);
+}
+
+.specItem[data-tone='warning'] {
+  --spec-tone: var(--yn-color-warning);
+}
+
+.specItem[data-tone='danger'] {
+  --spec-tone: var(--yn-color-danger);
+}
+
+.specItem[data-tone='accent'] {
+  --spec-tone: var(--yn-color-signal);
+}
+
+.specLabel,
+.specDetail {
+  overflow: hidden;
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specValue {
+  overflow: hidden;
+  color: var(--yn-color-text);
+  font-family: var(--yn-font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specStrip[data-density='comfortable'] .specValue {
+  font-family: var(--yn-font-serif);
+  font-size: clamp(26px, 2.4vw, 34px);
+  font-weight: 400;
+}
+
+.specStrip[data-ruled='false'] .specItem {
+  border: none;
+  padding-top: 0;
+}
+
+.specStrip[data-ruled='false'] .specValue {
+  color: var(--spec-tone, var(--yn-color-text));
+}
+
+.meter {
+  --meter-fill: var(--yn-color-text);
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.meter[data-inline] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--yn-space-2);
+}
+
+.meter[data-inline] .meterDetail {
+  order: 1;
+  min-width: 6ch;
+}
+
+@media (max-width: 600px) {
+  .meter[data-inline] {
+    grid-template-columns: 0 auto;
+    gap: 0;
+  }
+
+  .meter[data-inline] .meterDetail {
+    min-width: 0;
+  }
+}
+
+.meter[data-level='sky'] {
+  --meter-fill: var(--yn-track-sky);
+}
+.meter[data-level='clay'] {
+  --meter-fill: var(--yn-track-clay);
+}
+
+.meterHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--yn-space-3);
+}
+
+.meterLabel {
+  color: var(--yn-color-text-secondary);
+  font-size: var(--yn-font-xs);
+  font-weight: 600;
+}
+
+.meterDetail {
+  color: var(--yn-color-muted);
+  font-family: var(--yn-font-mono);
+  font-size: var(--yn-font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.meterProgress {
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border: 0;
+  border-radius: var(--yn-radius-pill);
+  background: var(--yn-color-surface-stone);
+  overflow: hidden;
+}
+
+.meterProgress::-webkit-progress-bar {
+  background: var(--yn-color-surface-stone);
+}
+
+.meterProgress::-webkit-progress-value {
+  background: var(--meter-fill);
+}
+
+.meterProgress::-moz-progress-bar {
+  background: var(--meter-fill);
+}
+
+.meter[data-level='warning'] {
+  --meter-fill: var(--yn-color-warning);
+}
+
+.meter[data-level='danger'] {
+  --meter-fill: var(--yn-color-danger);
+}
+
+@media (forced-colors: active) {
+  .meterProgress {
+    appearance: auto;
+  }
+}

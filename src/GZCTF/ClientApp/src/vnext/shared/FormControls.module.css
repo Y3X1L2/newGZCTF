@@ -1,76 +1,90 @@
 .field {
   display: grid;
   min-width: 0;
+  align-content: start;
   gap: 7px;
 }
 
 .label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--yn-space-2);
+  gap: 4px;
+  line-height: 1.5;
   color: var(--yn-color-text-secondary);
   font-size: var(--yn-font-sm);
-  font-weight: 680;
-}
-
-.label em {
-  color: var(--yn-color-danger);
-  font-size: var(--yn-font-xs);
-  font-style: normal;
   font-weight: 600;
 }
 
-.field input,
-.field select,
-.field textarea {
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.requiredMark {
+  color: var(--yn-color-danger);
+  font-size: var(--yn-font-xs);
+  font-weight: 550;
+}
+
+.input {
+  composes: surface from "./ControlSurface.module.css";
   width: 100%;
-  min-width: 0;
-  border: 1px solid var(--yn-color-border);
-  border-radius: var(--yn-radius-md);
-  outline: none;
-  background: var(--yn-color-surface);
-  color: var(--yn-color-text);
-  font: inherit;
-  transition:
-    border-color var(--yn-motion-fast) var(--yn-ease-standard),
-    box-shadow var(--yn-motion-fast) var(--yn-ease-standard),
-    background-color var(--yn-motion-fast) var(--yn-ease-standard);
+  padding: 0 var(--yn-space-3);
 }
 
-.field input,
-.field select {
-  min-height: 42px;
-  padding: 0 12px;
-}
-
-.field textarea {
+.textarea {
+  composes: surface scroll from "./ControlSurface.module.css";
+  width: 100%;
   min-height: 112px;
-  padding: 11px 12px;
+  padding: 11px var(--yn-space-3);
   line-height: 1.65;
   resize: vertical;
 }
 
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
-  border-color: var(--yn-color-brand);
-  box-shadow: var(--yn-shadow-focus);
+.select {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.field input[aria-invalid='true'],
-.field select[aria-invalid='true'],
-.field textarea[aria-invalid='true'] {
-  border-color: var(--yn-color-danger);
+.selectInput {
+  appearance: none;
+  padding-right: 38px;
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
 
-.field > small {
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
   color: var(--yn-color-muted);
+  pointer-events: none;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--yn-color-muted);
+  opacity: 1;
+}
+
+.hint,
+.error {
   font-size: var(--yn-font-xs);
   line-height: 1.5;
 }
 
-.field > .error {
+.hint {
+  color: var(--yn-color-muted);
+}
+
+.error {
   color: var(--yn-color-danger);
 }
 
@@ -79,11 +93,11 @@
   display: block;
 }
 
-.passwordControl input {
+.passwordInput {
   padding-right: 44px;
 }
 
-.passwordControl button {
+.passwordToggle {
   position: absolute;
   top: 50%;
   right: 6px;
@@ -100,26 +114,9 @@
   transform: translateY(-50%);
 }
 
-.passwordControl button:hover {
+.passwordToggle:hover {
   background: var(--yn-color-surface-muted);
   color: var(--yn-color-text);
-}
-
-.fileInput {
-  padding: 7px !important;
-}
-
-.fileInput::file-selector-button {
-  min-height: 28px;
-  margin-right: 10px;
-  padding: 0 11px;
-  border: 1px solid var(--yn-color-border);
-  border-radius: var(--yn-radius-sm);
-  background: var(--yn-color-surface-muted);
-  color: var(--yn-color-text-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-weight: 650;
 }
 
 .toggleField {
@@ -133,42 +130,43 @@
   cursor: pointer;
 }
 
-.toggleField > span {
+.toggleCopy {
   display: grid;
   min-width: 0;
   gap: 4px;
 }
 
-.toggleField strong {
+.toggleLabel {
   font-size: var(--yn-font-sm);
+  font-weight: 600;
 }
 
-.toggleField small {
+.toggleDescription {
   color: var(--yn-color-muted);
   font-size: var(--yn-font-xs);
   line-height: 1.5;
 }
 
-.toggleField input {
+.toggleInput {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.toggleField > i {
+.toggleTrack {
   position: relative;
   width: 42px;
   height: 24px;
   flex: 0 0 auto;
   border: 1px solid var(--yn-color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--yn-radius-pill);
   background: var(--yn-color-surface-muted);
   transition:
     border-color var(--yn-motion-fast) var(--yn-ease-standard),
     background-color var(--yn-motion-fast) var(--yn-ease-standard);
 }
 
-.toggleField > i::after {
+.toggleTrack::after {
   position: absolute;
   top: 3px;
   left: 3px;
@@ -182,21 +180,21 @@
     background-color var(--yn-motion-fast) var(--yn-ease-standard);
 }
 
-.toggleField input:checked + i {
-  border-color: var(--yn-color-brand);
-  background: var(--yn-color-brand-soft);
+.toggleInput:checked + .toggleTrack {
+  border-color: var(--yn-color-control-strong);
+  background: var(--yn-color-control-strong);
 }
 
-.toggleField input:checked + i::after {
-  background: var(--yn-color-brand-strong);
+.toggleInput:checked + .toggleTrack::after {
+  background: var(--yn-color-control-strong-text);
   transform: translateX(18px);
 }
 
-.toggleField input:focus-visible + i {
+.toggleInput:focus-visible + .toggleTrack {
   box-shadow: var(--yn-shadow-focus);
 }
 
-.toggleField input:disabled + i {
+.toggleInput:disabled + .toggleTrack {
   cursor: not-allowed;
   opacity: 0.55;
 }

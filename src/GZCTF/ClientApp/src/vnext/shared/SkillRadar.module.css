@@ -1,0 +1,66 @@
+.radar {
+  width: min(100%, 330px);
+  overflow: visible;
+}
+
+.radarGrid,
+.radarAxis {
+  fill: none;
+  stroke: var(--yn-color-border-strong);
+}
+
+.radarAxis {
+  opacity: 0.65;
+}
+
+.radarLabel {
+  fill: var(--yn-color-muted);
+  font-family: var(--yn-font-mono);
+  font-size: 9px;
+}
+
+.axisGroup[data-active] .radarAxis {
+  opacity: 1;
+  stroke: var(--yn-color-signal);
+  stroke-width: 2;
+}
+
+.axisGroup[data-active] .radarLabel {
+  fill: var(--yn-color-text);
+}
+
+.radarValue {
+  fill: color-mix(in srgb, var(--yn-color-text) 12%, transparent);
+  stroke: var(--yn-color-text);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: radar-enter 520ms var(--yn-ease-standard) both;
+}
+
+@keyframes radar-enter {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radarValue {
+    animation: none;
+  }
+}
+
+.radar:focus-visible {
+  border-radius: var(--yn-radius-sm);
+  outline: 2px solid var(--yn-color-focus);
+  outline-offset: 2px;
+}
+
+.comparison {
+  fill: color-mix(in srgb, var(--yn-color-signal) 22%, transparent);
+  stroke: var(--yn-color-signal-hover);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}

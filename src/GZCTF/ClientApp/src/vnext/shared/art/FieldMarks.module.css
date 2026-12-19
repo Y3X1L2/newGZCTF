@@ -1,0 +1,47 @@
+.mark, .crest { display: inline-block; flex: none; vertical-align: middle; }
+.mark[data-field-mark="decoded"] { color: var(--yn-color-seal); }
+.mark[data-field-mark="solved"] { color: var(--yn-color-brand); }
+.mark[data-field-mark="first"] { color: var(--yn-track-clay); }
+.mark[data-field-mark="second"], .crest[data-podium-crest="2"] { color: color-mix(in srgb, var(--yn-track-sky) 54%, var(--yn-color-muted)); }
+.mark[data-field-mark="third"], .crest[data-podium-crest="3"] { color: var(--yn-track-clay); }
+.mark[data-field-mark="first"] { fill: var(--yn-art-plate-amber); }
+.crest[data-podium-crest="1"] { color: var(--yn-track-amber); }
+.inscription { font: 800 35px var(--yn-font-mono); }
+.numeral { font-family: var(--yn-font-serif); font-weight: 500; }
+
+.receiptStamp {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  isolation: isolate;
+  rotate: -9deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .receiptStamp[data-animate] { animation: stamp 660ms 120ms backwards; }
+  .receiptStamp[data-animate]::before {
+    position: absolute;
+    z-index: -1;
+    inset: 3px 1px;
+    border: 2px solid var(--yn-color-seal);
+    border-radius: 2px;
+    content: '';
+    opacity: 0;
+    animation: impact 440ms 355ms ease-out;
+  }
+}
+
+@keyframes stamp {
+  0% { opacity: 0; transform: translateY(-12px) scale(1.85) rotate(18deg); }
+  18% { opacity: 1; transform: translateY(-8px) scale(1.55) rotate(10deg); animation-timing-function: ease-in; }
+  36% { transform: scale(.98, .81) rotate(-2deg); }
+  54% { transform: scale(1.05, 1.09) rotate(1deg); }
+  74% { transform: scale(.99, .97); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes impact {
+  0% { opacity: 0; transform: scale(1); }
+  5% { opacity: .58; transform: scale(1.04, 1.1); }
+  to { opacity: 0; transform: scale(1.28, 1.68); }
+}

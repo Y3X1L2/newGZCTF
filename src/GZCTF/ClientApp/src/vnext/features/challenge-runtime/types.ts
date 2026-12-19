@@ -32,7 +32,15 @@ export interface RuntimeInstanceController {
   create: () => Promise<void>
   extend: () => Promise<void>
   destroy: () => Promise<void>
+  reset?: () => Promise<void>
   refresh: () => Promise<void>
+}
+
+export type InstancePresentation = 'default' | 'workbench' | 'lab' | 'practice'
+
+export interface InstancePanelProps {
+  controller: RuntimeInstanceController
+  presentation: InstancePresentation
 }
 
 export interface ChallengeFeedback {

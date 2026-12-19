@@ -75,6 +75,10 @@ describe('practice workflow', () => {
       errorMessage: null,
     }
     expect(resolvedPracticePhase(detail({ queue }))).toBe('queued')
+    expect(resolvedPracticePhase(detail({ queue: { ...queue, status: 'Failed' } }))).toBe('failed')
+    expect(resolvedPracticePhase(detail({
+      context: { ...detail({}).context, closeTime: Date.now() + 60_000 },
+    }))).toBe('provisioning')
     expect(resolvedPracticePhase(detail({ queue: { ...queue, operation: 'Stop' } }))).toBe('stopping')
     expect(resolvedPracticePhase(detail({
       context: { ...detail({}).context, instanceEntry: '127.0.0.1:8080', closeTime: Date.now() + 60_000 },

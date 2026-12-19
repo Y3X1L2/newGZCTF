@@ -1,21 +1,23 @@
 import { ArrowRight, ExternalLink } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { InlineFeedback } from '../../../../shared/Interaction'
-import { DataState } from '../../../../shared/Primitives'
+import { DataState, SectionHeader } from '../../../../shared/Primitives'
 import { errorMessage } from '../../../../shared/errors'
 import { CursorPaginationBar, DataTable, StatusBadge, type AdminDataColumn } from '../../shared/AdminWorkbench'
 import { formatAdminDate } from '../../shared/adminFormat'
-import type { TeamLabGameTarget } from '../../api/teamlabGameAdminApi'
-import { targetStatusMeta } from './teamLabGamePresentation'
+import type { TeamLabGameRollout, TeamLabGameTarget } from '../../api/teamlabGameAdminApi'
+import { rolloutDescription, targetStatusMeta } from './teamLabGamePresentation'
 import type { useGameTeamLab } from './useGameTeamLab'
-import styles from './TeamLabGame.module.css'
+import layout from '../../shared/EditorLayout.module.css'
 
 type TargetState = ReturnType<typeof useGameTeamLab>['targets']
 
 export const TeamLabTargetTable = memo(function TeamLabTargetTable({
+  rollout,
   targets,
   onSelect,
 }: {
+  rollout: TeamLabGameRollout
   targets: TargetState
   onSelect: (target: TeamLabGameTarget) => void
 }) {
@@ -24,7 +26,7 @@ export const TeamLabTargetTable = memo(function TeamLabTargetTable({
       id: 'team',
       header: '队伍',
       width: 'wide',
-      render: (target) => <span className={styles.identityCell}><strong>{target.displayName}</strong></span>,
+      render: (target) => <strong>{target.displayName}</strong>,
     },
     {
       id: 'status',
@@ -39,10 +41,11 @@ export const TeamLabTargetTable = memo(function TeamLabTargetTable({
   ], [])
 
   return (
-    <section className={styles.targetsSection} aria-labelledby="teamlab-targets-title">
-      <header className={styles.sectionHeader}>
-        <div><h2 id="teamlab-targets-title">队伍环境</h2></div>
-      </header>
+    <section className={layout.stack} aria-labelledby="teamlab-targets-title">
+      <SectionHeader
+        title={<span id="teamlab-targets-title">队伍环境</span>}
+        description={rolloutDescription(rollout.counts)}
+      />
       {targets.isLoading ? <DataState loading title="队伍环境加载中" /> : targets.error ? (
         <InlineFeedback tone="danger">{errorMessage(targets.error, '队伍环境加载失败。')}</InlineFeedback>
       ) : targets.page?.items.length ? (

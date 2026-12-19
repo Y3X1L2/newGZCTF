@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Division, ParticipationEditModel, ParticipationInfoModel, ParticipationStatus } from '@Api'
-import { SelectField } from '../../../../shared/FormControls'
-import { ActionButton, InlineFeedback, VNextDrawer, type DrawerRequestClose } from '../../../../shared/Interaction'
-import { StatusBadge } from '../../shared/AdminWorkbench'
-import styles from '../GameOperations.module.css'
-import { participationStatusMeta } from '../gameOperationsPresentation'
+import {
+  ActionButton, EditorSection, InlineFeedback, PopoverField, StatusBadge, VNextDrawer, type DrawerRequestClose,
+} from '../../../../shared'
+import { TableIdentity } from '../../shared/TableIdentity'
+import layout from '../../shared/EditorLayout.module.css'
+import styles from './ParticipationDetailDrawer.module.css'
+import { divisionOptions, participationOptions, participationStatusMeta } from '../gameOperationsPresentation'
 
 export function ParticipationDetailDrawer({
   participation,
@@ -33,7 +35,7 @@ export function ParticipationDetailDrawer({
   }, [open, participation])
 
   const registered = useMemo(() => new Set(participation?.registeredMembers ?? []), [participation])
-  const statusMeta = participationStatusMeta(status)
+  const current = participation && participationStatusMeta(participation.status)
   const dirty = Boolean(participation && (status !== participation.status || divisionId !== (participation.divisionId?.toString() ?? '')))
 
   const save = async (requestClose: DrawerRequestClose) => {
@@ -55,42 +57,43 @@ export function ParticipationDetailDrawer({
 
   return (
     <VNextDrawer
-      eyebrow="PARTICIPATION DETAIL"
       footer={(requestClose) => <><ActionButton disabled={saving} onClick={() => requestClose()} type="button">关闭</ActionButton><ActionButton disabled={saving || !dirty} onClick={() => save(requestClose)} tone="primary" type="button">{saving ? '正在保存' : '保存审核结果'}</ActionButton></>}
       onClose={onClose}
       open={open}
       size="wide"
       title={participation?.team.name ?? '报名详情'}
     >
-      {participation ? (
-        <div className={styles.drawerStack}>
+      {participation && current ? (
+        <div className={layout.stack}>
           {feedback ? <InlineFeedback tone="danger">{feedback}</InlineFeedback> : null}
-          <section className={styles.drawerSection}>
-            <h3>报名信息</h3>
+          <EditorSection title="报名信息">
             <div className={styles.facts}>
-              <div className={styles.fact}><span>报名编号</span><strong>#{participation.id}</strong></div>
-              <div className={styles.fact}><span>当前状态</span><StatusBadge tone={participationStatusMeta(participation.status).tone}>{participationStatusMeta(participation.status).label}</StatusBadge></div>
-              <div className={styles.fact}><span>战队成员</span><strong>{participation.team.members?.length ?? 0} 人</strong></div>
-              <div className={styles.fact}><span>报名成员</span><strong>{participation.registeredMembers.length} 人</strong></div>
+              <div className={styles.fact}><span className={styles.factLabel}>报名编号</span><strong className={styles.factValue}>#{participation.id}</strong></div>
+              <div className={styles.fact}><span className={styles.factLabel}>当前状态</span><StatusBadge tone={current.tone}>{current.label}</StatusBadge></div>
+              <div className={styles.fact}><span className={styles.factLabel}>战队成员</span><strong className={styles.factValue}>{participation.team.members?.length ?? 0} 人</strong></div>
+              <div className={styles.fact}><span className={styles.factLabel}>报名成员</span><strong className={styles.factValue}>{participation.registeredMembers.length} 人</strong></div>
             </div>
-          </section>
-          <section className={styles.drawerSection}>
-            <h3>审核决策</h3>
-            <p>通过报名后会锁定战队并准备比赛实例。</p>
-            {status === ParticipationStatus.Accepted && participation.status !== ParticipationStatus.Accepted ? <InlineFeedback tone="danger">确认通过后，服务端可能立即为该战队创建或准备比赛实例。</InlineFeedback> : null}
-            <div className={styles.fieldGrid}>
-              <SelectField label="报名状态" onValueChange={(value) => { const next = value as ParticipationStatus; setStatus(next); if (next === ParticipationStatus.Rejected) setDivisionId('') }} value={status}>
-                {Object.values(ParticipationStatus).map((value) => <option key={value} value={value}>{participationStatusMeta(value).label}</option>)}
-              </SelectField>
-              <SelectField disabled={status === ParticipationStatus.Rejected} label="所属赛区" onValueChange={setDivisionId} value={status === ParticipationStatus.Rejected ? '' : divisionId}>
-                <option value="">未分配赛区</option>
-                {divisions.map((division) => <option key={division.id} value={division.id}>{division.name}</option>)}
-              </SelectField>
+          </EditorSection>
+          <EditorSection title="审核决策">
+            <div className={layout.pair}>
+              <PopoverField
+                label="报名状态" options={participationOptions} value={status} disabled={saving}
+                onChange={value => {
+                  setStatus(value as ParticipationStatus)
+                  if (value === ParticipationStatus.Rejected) setDivisionId('')
+                }}
+              />
+              <PopoverField
+                label="所属赛区" disabled={saving || status === ParticipationStatus.Rejected}
+                options={[{ value: '', label: '未分配赛区' }, ...divisionOptions(divisions)]}
+                onChange={setDivisionId} value={status === ParticipationStatus.Rejected ? '' : divisionId}
+              />
             </div>
-            <StatusBadge tone={statusMeta.tone}>保存后状态：{statusMeta.label}</StatusBadge>
-          </section>
-          <section className={styles.drawerSection}>
-            <h3>战队成员</h3>
+            {status === ParticipationStatus.Accepted && participation.status !== status && (
+              <InlineFeedback>保存后将锁定战队，并可能立即创建比赛实例。</InlineFeedback>
+            )}
+          </EditorSection>
+          <EditorSection title="战队成员">
             <div className={styles.memberList}>
               {(participation.team.members ?? []).map((member) => {
                 const memberId = member.userId ?? ''
@@ -98,14 +101,15 @@ export function ParticipationDetailDrawer({
                 const isRegistered = registered.has(memberId)
                 return (
                   <div className={styles.memberRow} key={memberId || member.userName}>
-                    <span className={styles.memberAvatar}>{member.avatar ? <img alt="" src={member.avatar} /> : (member.userName?.slice(0, 1) ?? 'U')}</span>
-                    <span className={styles.memberCopy}><strong>{member.userName ?? '未命名用户'}{isCaptain ? ' · 队长' : ''}</strong><small>{member.realName || member.email || memberId || '无补充信息'}</small></span>
+                    <span className={styles.memberAvatar}>{member.avatar ? <img className={styles.avatarImage} alt="" src={member.avatar} /> : (member.userName?.slice(0, 1) ?? 'U')}</span>
+                    <TableIdentity title={(member.userName ?? '未命名用户') + (isCaptain ? ' · 队长' : '')}
+                      detail={member.realName || member.email || memberId || '无补充信息'} />
                     <StatusBadge tone={isRegistered ? 'success' : 'neutral'}>{isRegistered ? '参加比赛' : '未报名'}</StatusBadge>
                   </div>
                 )
               })}
             </div>
-          </section>
+          </EditorSection>
         </div>
       ) : null}
     </VNextDrawer>

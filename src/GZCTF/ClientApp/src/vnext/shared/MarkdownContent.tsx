@@ -1,6 +1,6 @@
 import DOMPurify, { Config } from 'dompurify'
 import { Marked } from 'marked'
-import { useMemo } from 'react'
+import { useMemo, type ReactElement, type ReactNode } from 'react'
 import styles from './MarkdownContent.module.css'
 
 const markdownSanitizeOptions: Config = {
@@ -19,8 +19,9 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 
-export function sanitizeMarkdownHtml(html: string) {
-  if (typeof document === 'undefined') return ''
+function prepareHtml(html: string) {
+  const outline: MarkdownOutlineItem[] = []
+  if (typeof document === 'undefined') return { html: '', outline }
 
   const template = document.createElement('template')
   template.innerHTML = DOMPurify.sanitize(html, markdownSanitizeOptions)
@@ -28,15 +29,22 @@ export function sanitizeMarkdownHtml(html: string) {
     element.setAttribute('rel', 'noreferrer noopener')
   })
 
-  const headingCounts = new Map<string, number>()
+  const ids = new Set<string>()
   template.content.querySelectorAll<HTMLElement>('h2, h3').forEach((heading) => {
-    const base = slugify(heading.textContent ?? '') || 'section'
-    const count = headingCounts.get(base) ?? 0
-    headingCounts.set(base, count + 1)
-    heading.id = count ? `${base}-${count + 1}` : base
+    const label = heading.textContent?.trim() ?? ''
+    const base = slugify(label) || 'section'
+    let id = base
+    for (let suffix = 2; ids.has(id); suffix++) id = `${base}-${suffix}`
+    ids.add(id)
+    heading.id = id
+    if (label) outline.push({ id, label, level: heading.tagName === 'H2' ? 2 : 3 })
   })
 
-  return template.innerHTML
+  return { html: template.innerHTML, outline }
+}
+
+export function sanitizeMarkdownHtml(html: string) {
+  return prepareHtml(html).html
 }
 
 export interface MarkdownOutlineItem {
@@ -45,30 +53,34 @@ export interface MarkdownOutlineItem {
   level: 2 | 3
 }
 
-export function markdownOutline(source: string): MarkdownOutlineItem[] {
-  const counts = new Map<string, number>()
-  return source
-    .split('\n')
-    .map((line) => line.match(/^(##|###)\s+(.+?)\s*#*$/))
-    .filter((match): match is RegExpMatchArray => Boolean(match))
-    .map((match) => {
-      const label = match[2].replace(/[*_`[\]]/g, '').trim()
-      const base = slugify(label) || 'section'
-      const count = counts.get(base) ?? 0
-      counts.set(base, count + 1)
-      return {
-        id: count ? `${base}-${count + 1}` : base,
-        label,
-        level: match[1] === '##' ? 2 : 3,
-      } as MarkdownOutlineItem
-    })
+const parser = new Marked({ breaks: true, gfm: true, silent: true })
+
+function readMarkdown(source: string) {
+  return prepareHtml(String(parser.parse(source)))
 }
 
-export function MarkdownContent({ source, className }: { source: string; className?: string }) {
-  const html = useMemo(() => {
-    const marked = new Marked({ breaks: true, gfm: true, silent: true })
-    return sanitizeMarkdownHtml(String(marked.parse(source || '暂无内容。')))
-  }, [source])
+export function markdownOutline(source: string): MarkdownOutlineItem[] {
+  return readMarkdown(source).outline
+}
 
-  return <div className={`${styles.markdown} ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
+export function MarkdownContent({
+  source,
+  className,
+  compactHeadings = false,
+  renderLayout,
+}: {
+  source: string
+  className?: string
+  compactHeadings?: boolean
+  renderLayout?: (body: ReactElement, outline: MarkdownOutlineItem[]) => ReactNode
+}) {
+  const { html, outline } = useMemo(() => readMarkdown(source || '暂无内容。'), [source])
+  const body = (
+    <div
+      className={`${styles.markdown} ${className ?? ''}`}
+      data-compact-headings={compactHeadings || undefined}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
+  return renderLayout ? renderLayout(body, outline) : body
 }

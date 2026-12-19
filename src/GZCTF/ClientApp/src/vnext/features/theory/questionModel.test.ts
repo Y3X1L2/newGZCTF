@@ -25,6 +25,14 @@ describe('theory question JSON', () => {
     expect(theoryAnswerLabel(questions[2])).toBe('正确')
   })
 
+  it('does not shift answer indexes by dropping blank choices', () => {
+    const result = inspectTheoryQuestionJson(JSON.stringify([
+      { type: 'single', title: '空白选项', options: ['  ', '甲', '乙'], answerIndexes: [1] },
+    ]))
+    expect(result.questions).toHaveLength(0)
+    expect(result.issues).toEqual([{ index: 0, message: '选项内容不能为空。' }])
+  })
+
   it('reports invalid questions without silently selecting the first option', () => {
     const result = inspectTheoryQuestionJson(JSON.stringify({ questions: [
       { type: 'single', title: '正常', options: ['A', 'B'], answer: 'A' },

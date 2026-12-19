@@ -1,18 +1,28 @@
-import { Eye, ListPlus, RefreshCw, RotateCw, Search } from 'lucide-react'
-import { ChangeEvent, useEffect, useMemo, useState } from 'react'
+import { Eye, ListPlus, RotateCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ActionButton, InlineFeedback } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
-import type { AdminLogEntry } from '../api'
 import {
-  AdminPageHeader,
+  ActionButton,
+  RefreshButton,
   CursorPaginationBar,
+  DataState,
   DataTable,
-  FilterToolbar,
+  FilterBar,
+  IconButton,
+  InlineFeedback,
+  PageShell,
+  PopoverSelect,
+  SearchInput,
   StatusBadge,
-  ToolbarGroup,
-  type AdminDataColumn,
-} from '../shared/AdminWorkbench'
+  TextField,
+  type DataColumn,
+} from '../../../shared'
+import type { AdminLogEntry } from '../api'
+import table from '../shared/AdminTable.module.css'
+import { AdminPageHeader } from '../shared/AdminWorkbench'
+import layout from '../shared/EditorLayout.module.css'
+import { TableDate, TableText } from '../shared/TableCells'
+import { TableIdentity } from '../shared/TableIdentity'
 import { formatAdminDate } from '../shared/adminFormat'
 import { useAdminCursorState } from '../shared/useAdminCursorState'
 import { useAdminQueryState } from '../shared/useAdminQueryState'
@@ -20,9 +30,11 @@ import { AdminLogDrawer } from './AdminLogDrawer'
 import styles from './AdminLogsPage.module.css'
 import {
   adminLogKey,
+  adminLogOutcomes,
   adminLogActor,
   adminLogMatches,
   adminLogObject,
+  adminLogNode,
   adminLogResult,
   adminLogHasDiagnostics,
   adminLogTitle,
@@ -32,9 +44,10 @@ import { useAdminLogStream } from './useAdminLogStream'
 import { useAdminLogs } from './useAdminLogs'
 
 const PAGE_SIZE = 50
+const levels = ['Information', 'Warning', 'Error']
 
 export function AdminLogsPage() {
-  const { t, i18n } = useTranslation('admin')
+  const { t } = useTranslation('admin')
   const text = (key: string) => t(`logs.${key}`)
   const queryState = useAdminQueryState(PAGE_SIZE)
   const level = queryState.params.get('level') ?? 'All'
@@ -88,11 +101,7 @@ export function AdminLogsPage() {
     if (eventCode && log.eventCode !== eventCode) return false
     if (resourceType && log.resourceType !== resourceType) return false
     if (resourceId && log.resourceId !== resourceId) return false
-    if (
-      statusFilter &&
-      adminLogResult(log, text).label !== adminLogResult({ ...log, outcome: statusFilter, status: null }, text).label
-    )
-      return false
+    if (statusFilter && adminLogResult(log, text).key !== statusFilter.toLowerCase()) return false
     return adminLogMatches(log, query, identity, text)
   }
 
@@ -100,89 +109,45 @@ export function AdminLogsPage() {
   const activePage = isCursorPage ? cursorState.page : queryState.page
   const isFirstPage = activePage === 1
   const history = logsRequest.logs?.items ?? []
-  const rows = useMemo(
-    () => (isFirstPage ? mergeAdminLogs(merged, history) : history).filter(matchesCurrentFilters),
-    [
-      correlationId,
-      deploymentTicketId,
-      eventCode,
-      history,
-      identity,
-      isFirstPage,
-      level,
-      merged,
-      query,
-      resourceId,
-      resourceType,
-      statusFilter,
-      workerNodeId,
-      i18n.language,
-    ]
-  )
-  const buffered = useMemo(
-    () => stream.buffered.filter(matchesCurrentFilters),
-    [
-      correlationId,
-      deploymentTicketId,
-      eventCode,
-      identity,
-      level,
-      query,
-      resourceId,
-      resourceType,
-      statusFilter,
-      stream.buffered,
-      i18n.language,
-      workerNodeId,
-    ]
-  )
-  const metrics = useMemo(
-    () => ({
-      visible: rows.length,
-      errors: rows.filter(adminLogHasDiagnostics).length,
-      warnings: rows.filter((log) => ['warning', 'warn'].includes(log.level?.toLowerCase() ?? '')).length,
-    }),
-    [rows]
-  )
+  const rows = (isFirstPage ? mergeAdminLogs(merged, history) : history).filter(matchesCurrentFilters)
+  const buffered = stream.buffered.filter(matchesCurrentFilters)
+  const metrics = {
+    visible: rows.length,
+    errors: rows.filter(adminLogHasDiagnostics).length,
+    warnings: rows.filter((log) => ['warning', 'warn'].includes(log.level?.toLowerCase() ?? '')).length,
+  }
 
-  const columns: AdminDataColumn<AdminLogEntry>[] = [
+  const columns: DataColumn<AdminLogEntry>[] = [
     {
       id: 'time',
       header: text('time'),
-      width: 'medium',
+      width: 'compact',
       visibility: 'desktop',
-      render: (log) => <time className={styles.mono}>{formatAdminDate(log.time)}</time>,
+      render: (log) => <TableDate value={log.time} includeSeconds />,
     },
     {
       id: 'actor',
       header: text('actor_label'),
-      width: 'medium',
+      cellClassName: table.detail,
       visibility: 'desktop',
-      render: (log) => <span className={styles.actor}>{adminLogActor(log, text)}</span>,
+      render: (log) => <TableText value={adminLogActor(log, text)} />,
     },
     {
       id: 'event',
       header: text('event_label'),
-      render: (log) => {
-        const result = adminLogResult(log, text)
-        return (
-          <div className={styles.eventCell}>
-            <strong>{adminLogTitle(log, text)}</strong>
-            <span>{adminLogObject(log, text)}</span>
-            <div className={styles.mobileContext}>
-              <time>{formatAdminDate(log.time)}</time>
-              <span>{adminLogActor(log, text)}</span>
-              <StatusBadge tone={result.tone}>{result.label}</StatusBadge>
-            </div>
-          </div>
-        )
-      },
+      render: (log) => (
+        <>
+          <TableIdentity title={adminLogTitle(log, text)} detail={adminLogObject(log, text) ?? adminLogNode(log, text)} />
+          <span className={styles.mobileContext}>
+            {formatAdminDate(log.time)} · {adminLogActor(log, text)}
+          </span>
+        </>
+      ),
     },
     {
       id: 'result',
       header: text('result_label'),
       width: 'compact',
-      visibility: 'desktop',
       render: (log) => {
         const result = adminLogResult(log, text)
         return <StatusBadge tone={result.tone}>{result.label}</StatusBadge>
@@ -194,14 +159,15 @@ export function AdminLogsPage() {
       width: 'compact',
       align: 'right',
       render: (log) => (
-        <button
-          aria-label={`${text('details')}: ${adminLogTitle(log, text)}`}
-          className={styles.iconButton}
+        <IconButton
+          label={text('details') + ' ' + adminLogTitle(log, text)}
+          shape="rounded"
+          size="sm"
+          tone="ghost"
           onClick={() => setSelected(log)}
-          type="button"
         >
           <Eye size={16} />
-        </button>
+        </IconButton>
       ),
     },
   ]
@@ -231,7 +197,7 @@ export function AdminLogsPage() {
   )
 
   return (
-    <div className={styles.page}>
+    <PageShell>
       <AdminPageHeader
         actions={
           <>
@@ -240,93 +206,75 @@ export function AdminLogsPage() {
                 {text('reconnect')}
               </ActionButton>
             ) : null}
-            <ActionButton icon={<RefreshCw size={16} />} onClick={() => logsRequest.mutate()} type="button">
-              {text('refresh')}
-            </ActionButton>
+            <RefreshButton label={text('refresh')} onRefresh={() => logsRequest.mutate()} />
           </>
         }
-        eyebrow={text('eyebrow')}
         title={text('title')}
+        titleAccessory={<StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>}
       />
 
-      <div className={styles.summaryLine}>
-        <span>
+      <FilterBar layout="search" className={styles.filters}>
+        <SearchInput
+          shape="rounded"
+          label={text('search')}
+          onValueChange={setQuery}
+          placeholder={text('search_placeholder')}
+          value={query}
+        />
+        <TextField
+          hideLabel
+          label={text('identity')}
+          onValueChange={setIdentity}
+          placeholder={text('identity_placeholder')}
+          value={identity}
+        />
+        <PopoverSelect
+          shape="rounded"
+          label={text('level_label')}
+          value={level}
+          options={[
+            { value: 'All', label: text('all_levels') },
+            ...levels.map((value) => ({ value, label: text('level.' + value.toLowerCase()) })),
+          ]}
+          onChange={(value) => {
+            cursorState.reset()
+            queryState.update({ level: value === 'All' ? null : value })
+          }}
+        />
+        <PopoverSelect
+          shape="rounded"
+          label={text('result_filter')}
+          value={statusFilter}
+          options={[
+            { value: '', label: text('all_results') },
+            ...adminLogOutcomes.map((value) => ({ value, label: text('result.' + value.toLowerCase()) })),
+          ]}
+          onChange={(value) => queryState.update({ status: value || null }, { resetPage: false })}
+        />
+      </FilterBar>
+      <div className={layout.heading}>
+        <span className={layout.note}>{text('filter_hint')}</span>
+        <span className={layout.note}>
           {t('logs.summary_counts', { count: metrics.visible, errors: metrics.errors, warnings: metrics.warnings })}
         </span>
-        <StatusBadge tone={connection.tone}>{connection.label}</StatusBadge>
       </div>
 
-      <FilterToolbar>
-        <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search aria-hidden="true" size={16} />
-            <input
-              aria-label={text('search')}
-              onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.currentTarget.value)}
-              placeholder={text('search_placeholder')}
-              type="search"
-              value={query}
-            />
-          </label>
-          <input
-            aria-label={text('identity')}
-            className={styles.compactInput}
-            onChange={(event) => setIdentity(event.currentTarget.value)}
-            placeholder={text('identity_placeholder')}
-            value={identity}
-          />
-          <select
-            aria-label={text('level_label')}
-            onChange={(event) => {
-              cursorState.reset()
-              queryState.update({ level: event.currentTarget.value === 'All' ? null : event.currentTarget.value })
-            }}
-            value={level}
-          >
-            <option value="All">{text('all_levels')}</option>
-            <option value="Information">{text('level.information')}</option>
-            <option value="Warning">{text('level.warning')}</option>
-            <option value="Error">{text('level.error')}</option>
-          </select>
-          <select
-            aria-label={text('result_filter')}
-            onChange={(event) => queryState.update({ status: event.currentTarget.value || null }, { resetPage: false })}
-            value={statusFilter}
-          >
-            <option value="">{text('all_results')}</option>
-            {['Started', 'Pending', 'Blocked', 'Succeeded', 'Failed', 'Cancelled', 'Recovered', 'Observed'].map(
-              (value) => (
-                <option key={value} value={value}>
-                  {text(`result.${value.toLowerCase()}`)}
-                </option>
-              )
-            )}
-          </select>
-        </ToolbarGroup>
-      </FilterToolbar>
-
-      <p className={styles.filterHint}>{text('filter_hint')}</p>
-
-      {hasServerScope ? (
-        <div className={styles.scopeBar}>
+      {hasServerScope && (
+        <div className={layout.heading}>
           <span>{text('scope')}</span>
-          <button onClick={clearScope} type="button">
+          <ActionButton size="sm" onClick={clearScope}>
             {text('clear_scope')}
-          </button>
+          </ActionButton>
         </div>
-      ) : null}
-
-      {buffered.length ? (
-        <div className={styles.bufferBar}>
-          <span>
-            <ListPlus size={16} />
-            {t('logs.buffer', { count: buffered.length })}
-          </span>
-          <ActionButton onClick={mergeBuffered} tone="primary" type="button">
+      )}
+      {buffered.length > 0 && (
+        <div className={layout.heading}>
+          <span>{t('logs.buffer', { count: buffered.length })}</span>
+          <ActionButton icon={<ListPlus size={16} />} size="sm" onClick={mergeBuffered} tone="primary">
             {text('merge')}
           </ActionButton>
         </div>
-      ) : null}
+      )}
       {stream.dropped ? (
         <InlineFeedback tone="danger">{t('logs.dropped', { count: stream.dropped })}</InlineFeedback>
       ) : null}
@@ -369,6 +317,6 @@ export function AdminLogsPage() {
       )}
 
       <AdminLogDrawer log={selected} onClose={() => setSelected(null)} />
-    </div>
+    </PageShell>
   )
 }

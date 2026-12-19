@@ -1,0 +1,33 @@
+.picker {
+  composes: surface from "./ControlSurface.module.css";
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--yn-space-2);
+  padding-inline: var(--yn-space-3);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker[aria-disabled='true'] {
+  background: var(--yn-color-surface-muted);
+  color: var(--yn-color-muted);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}

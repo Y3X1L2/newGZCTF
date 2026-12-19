@@ -1,0 +1,78 @@
+.catalog, .filters {
+  display: grid;
+  min-width: 0;
+  gap: var(--yn-space-5);
+}
+
+.searchGroup, .mobileTitle, .source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.searchGroup { min-width: 0; flex: 1 1 280px; max-width: 560px; }
+.filters .status { width: 100%; --segment-height: 36px; }
+.filters .categories {
+  --segment-font: 15px;
+  --segment-vertical-radius: 24px;
+  --segment-height: 40px;
+}
+.number {
+  margin-inline-start: auto;
+  color: var(--yn-color-muted);
+  font: 450 var(--yn-font-xs) / 1 var(--yn-font-mono);
+}
+.disclosure { display: none; }
+.catalog .toolbar { justify-content: flex-start; }
+.toolbar > :last-child { margin-inline-start: auto; }
+.resultCount, .source, .summary {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+  font-variant-numeric: tabular-nums;
+}
+.resultCount { white-space: nowrap; }
+.entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 1120px) {
+  .entries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 960px) {
+  .workspace[data-aside] { row-gap: 12px; }
+  .disclosure { display: block; }
+  .mobileTitle { min-height: 40px; list-style: none; cursor: pointer; }
+  .mobileTitle::-webkit-details-marker { display: none; }
+  .summary { overflow-wrap: anywhere; }
+  .chevron { margin-inline-start: auto; flex: none; }
+  .disclosure[open] .chevron { transform: rotate(180deg); }
+  .disclosure:not([open]) ~ .filters { display: none; }
+  .filters { padding: 10px 0; gap: 12px; }
+  .filters .categories[data-orientation='vertical'] {
+    max-height: 236px;
+    align-items: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 640px) {
+  .catalog .toolbar { gap: 10px 4px; }
+  .searchGroup { flex-basis: 100%; max-width: none; }
+  .catalog { gap: 14px; }
+}
+@media (max-width: 560px) {
+  .entries { grid-template-columns: minmax(0, 1fr); }
+  .toolbar .resultCount { font-size: var(--yn-font-xs); }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

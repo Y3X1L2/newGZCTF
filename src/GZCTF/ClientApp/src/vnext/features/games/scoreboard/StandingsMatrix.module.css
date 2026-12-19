@@ -1,0 +1,15 @@
+.legend, .legendKey, .teamHead { display: flex; align-items: center; flex-wrap: wrap; }
+.legend { gap: 6px 14px; color: var(--yn-color-muted); font-size: var(--yn-font-xs); }
+.legendKey { gap: 5px; }
+.rank { font: 500 var(--yn-font-sm) / 1 var(--yn-font-mono); color: var(--yn-color-muted); }
+.team { display: grid; min-width: 100px; gap: 3px; }
+.teamHead { gap: 4px 7px; color: var(--yn-color-text); overflow-wrap: anywhere; }
+.meta, .own { color: var(--yn-color-muted); font-size: var(--yn-font-xs); }
+.own { white-space: nowrap; }
+.mine, .mine:hover { background: color-mix(in srgb, var(--yn-color-text) 6%, var(--yn-color-surface)); }
+.score { color: var(--yn-color-text); font: 600 var(--yn-font-md) / 1.35 var(--yn-font-mono); }
+.number { font-family: var(--yn-font-mono); }
+.challenge { display: block; text-align: center; margin-inline: auto; max-width: 7.5em; min-width: 4.5em; overflow: hidden; text-overflow: ellipsis; }
+.seal { display: flex; min-width: 23px; min-height: 23px; align-items: center; justify-content: center; vertical-align: middle; }
+.open { width: 7px; height: 1px; background: var(--yn-color-border-strong); }
+.seal[data-kind='partial'] { color: var(--yn-color-muted); font: var(--yn-font-xs) var(--yn-font-mono); }

@@ -3,55 +3,20 @@
   gap: var(--yn-space-4);
 }
 
-.primaryButton,
-.secondaryButton {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--yn-space-2);
-  padding: 0 15px;
-  border-radius: var(--yn-radius-md);
-  cursor: pointer;
-  font-size: var(--yn-font-md);
-  font-weight: 720;
-  transition:
-    border-color var(--yn-motion-fast) var(--yn-ease-standard),
-    background-color var(--yn-motion-fast) var(--yn-ease-standard),
-    color var(--yn-motion-fast) var(--yn-ease-standard);
-}
-
-.primaryButton {
-  border: 1px solid var(--yn-color-control-strong);
-  background: var(--yn-color-control-strong);
-  color: var(--yn-color-control-strong-text);
-}
-
-.primaryButton:hover:not(:disabled) {
-  border-color: var(--yn-color-control-strong-hover);
-  background: var(--yn-color-control-strong-hover);
-}
-
-.secondaryButton {
-  border: 1px solid var(--yn-color-border-strong);
-  background: var(--yn-color-surface);
-  color: var(--yn-color-text);
-}
-
-.secondaryButton:hover:not(:disabled) {
-  border-color: var(--yn-color-text-secondary);
-  background: var(--yn-color-surface-muted);
-}
-
 .textLink {
   justify-self: end;
+  border-radius: var(--yn-radius-sm);
   color: var(--yn-color-text-secondary);
   font-size: var(--yn-font-sm);
-  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: var(--yn-color-border-strong);
+  text-underline-offset: 0.24em;
+  transition: text-decoration-color var(--yn-motion-fast) ease;
 }
 
-.textLink:hover {
-  color: var(--yn-color-brand-strong);
+.textLink:is(:hover, :focus-visible) {
+  color: var(--yn-color-text);
+  text-decoration-color: var(--yn-color-signal);
 }
 
 .divider {
@@ -68,14 +33,4 @@
   height: 1px;
   background: var(--yn-color-border);
   content: '';
-}
-
-.spinner {
-  animation: auth-spin 700ms linear infinite;
-}
-
-@keyframes auth-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

@@ -1,0 +1,26 @@
+.spot {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5px;
+}
+
+.fine { stroke-width: 1.05px; }
+
+.tone {
+  fill: currentColor;
+  opacity: 0.14;
+  stroke: none;
+}
+
+.nodeWash { opacity: 0.15; }
+
+.paper {
+  fill: var(--yn-crafted-paper, var(--yn-state-background, var(--yn-color-surface)));
+}
+
+.spot[data-crafted-spot='writing-note'],
+.spot[data-crafted-spot='paper-plane'] {
+  --yn-crafted-paper: var(--yn-color-surface-muted);
+}

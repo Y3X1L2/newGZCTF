@@ -1,5 +1,4 @@
-import { Role } from '@Api'
-import type { AdminStatusTone } from '../shared/AdminWorkbench'
+import { Role, type StudentGroupBriefModel } from '@Api'
 
 export function adminRoleLabel(role?: Role | null) {
   if (role === Role.SuperAdmin) return '超级管理员'
@@ -9,19 +8,20 @@ export function adminRoleLabel(role?: Role | null) {
   return '学员'
 }
 
-export function adminRoleTone(role?: Role | null): AdminStatusTone {
-  if (role === Role.SuperAdmin || role === Role.Admin) return 'warning'
-  if (role === Role.Teacher) return 'info'
-  if (role === Role.Banned) return 'danger'
-  return 'neutral'
-}
+export const adminRoles = [Role.Student, Role.Teacher, Role.Admin, Role.SuperAdmin, Role.Banned]
 
 export function assignableRoles(actorRole?: Role | null) {
-  if (actorRole === Role.SuperAdmin) return [Role.Student, Role.Teacher, Role.Admin, Role.SuperAdmin, Role.Banned]
+  if (actorRole === Role.SuperAdmin) return adminRoles
   if (actorRole === Role.Admin) return [Role.Student, Role.Teacher, Role.Banned]
   return []
 }
 
 export function isStudentRole(role?: Role | null) {
   return role === Role.Student
+}
+
+export function groupOptions(groups: StudentGroupBriefModel[]) {
+  return groups.flatMap((group) =>
+    group.id ? [{ value: String(group.id), label: group.name || '学员组 #' + group.id }] : []
+  )
 }

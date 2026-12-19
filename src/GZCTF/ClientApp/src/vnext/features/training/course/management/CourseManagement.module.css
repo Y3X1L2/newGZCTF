@@ -1,0 +1,111 @@
+.panel {
+  composes: stack from '../../../admin/shared/EditorLayout.module.css';
+}
+
+.identity {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.registryBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--yn-space-2);
+  justify-content: space-between;
+  padding-block: var(--yn-space-2);
+  border-block-end: 1px solid var(--yn-color-border);
+  color: var(--yn-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.openResource {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--yn-radius-pill);
+}
+
+.openResource:is(:hover, :focus-visible) {
+  background: var(--yn-color-surface-muted);
+  color: var(--yn-color-text);
+}
+
+.formGrid {
+  composes: pair from '../../../admin/shared/EditorLayout.module.css';
+}
+
+.formGrid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.name {
+  width: 43%;
+}
+.chapter,
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yn-space-2);
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+.entry {
+  white-space: nowrap;
+}
+.chapter {
+  gap: var(--yn-space-3);
+  font-weight: 500;
+}
+.chapter:hover,
+.entry:hover {
+  color: var(--yn-color-focus);
+}
+
+.ribbon,
+.child {
+  flex: none;
+  font: var(--yn-font-xs)/1 var(--yn-font-mono);
+}
+.child {
+  padding-left: var(--yn-space-4);
+  color: var(--yn-color-muted);
+}
+.ribbon {
+  position: relative;
+  background: color-mix(in srgb, var(--yn-color-focus) 50%, var(--yn-color-ink));
+  color: var(--yn-color-on-ink);
+  padding: 9px 6px 14px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0 100%);
+  border-radius: 3px 3px 0 0;
+}
+.ribbon::after {
+  content: '';
+  position: absolute;
+  inset: 3px 3px 8px;
+  border: 1px dashed currentColor;
+  border-bottom: 0;
+  opacity: 0.45;
+}
+.ribbon[data-draft='true'] {
+  background: var(--yn-color-border);
+  color: var(--yn-color-text-secondary);
+}
+@media (max-width: 600px) {
+  .entryIcon {
+    display: none;
+  }
+  .name {
+    width: auto;
+  }
+  .chapter,
+  .entry {
+    gap: var(--yn-space-1);
+  }
+  .child {
+    padding-left: 0;
+  }
+}

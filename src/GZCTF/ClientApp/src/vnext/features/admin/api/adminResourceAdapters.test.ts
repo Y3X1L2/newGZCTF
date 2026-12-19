@@ -279,7 +279,7 @@ describe('instanceAdminApi', () => {
 
     expect(inventory.source).toBe('node-resources')
     expect(inventory.items).toHaveLength(2)
-    expect(inventory.loadedNodes).toBe(2)
+    expect(inventory.loadedNodeIds).toEqual(['node-1', 'node-2'])
     expect(inventory.items[0]).toHaveProperty('nodeName')
   })
 
@@ -294,7 +294,7 @@ describe('instanceAdminApi', () => {
 
     expect(inventory.source).toBe('node-resources')
     expect(inventory.items).toHaveLength(1)
-    expect(inventory.loadedNodes).toBe(1)
+    expect(inventory.loadedNodeIds).toEqual(['node-1'])
     expect(inventory.failures).toEqual([{ nodeId: 'node-2', nodeName: 'worker-2', message: 'node offline' }])
   })
 
@@ -325,12 +325,12 @@ describe('instanceAdminApi', () => {
     expect(get).toHaveBeenCalledWith('/api/admin/instances')
   })
 
-  it('never substitutes active legacy containers for a failed history query', async () => {
+  it.each(['active', 'history'] as const)('keeps a failed %s query scoped to the selected node', async (status) => {
     const get = vi.fn()
-    const resources = vi.fn().mockRejectedValue(new Error('history endpoint unavailable'))
+    const resources = vi.fn().mockRejectedValue(new Error('node unavailable'))
     const adapter = createInstanceAdminApi(createClient(get), { resources })
 
-    const inventory = await adapter.inventory(nodes, 'history', 'node-1')
+    const inventory = await adapter.inventory(nodes, status, 'node-1')
 
     expect(inventory.source).toBe('node-resources')
     expect(inventory.items).toEqual([])

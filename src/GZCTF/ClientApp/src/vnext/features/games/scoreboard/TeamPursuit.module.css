@@ -1,0 +1,33 @@
+.band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 32px;
+  padding: clamp(17px, 2vw, 25px) clamp(19px, 2.6vw, 38px);
+  border-radius: var(--yn-radius-lg);
+  border: 1px solid var(--yn-color-border);
+  background: var(--yn-color-canvas);
+  color: var(--yn-color-text);
+}
+.team { display: flex; align-items: baseline; gap: clamp(12px, 2vw, 28px); min-width: 0; }
+.rank { align-self: center; padding-block: 4px; border-block: 1px solid var(--yn-color-muted); font: 500 clamp(16px, 1.5vw, 21px) / 1.1 var(--yn-font-mono); }
+.name { margin: 0; font: 500 clamp(20px, 2.25vw, 30px) / 1.3 var(--yn-font-serif); overflow-wrap: anywhere; }
+.points { font: 550 clamp(24px, 2.4vw, 35px) / 1 var(--yn-font-mono); white-space: nowrap; letter-spacing: -.05em; }
+.unit { margin-inline-start: 5px; color: var(--yn-color-text-secondary); font: var(--yn-font-xs) var(--yn-font-sans); }
+.pursuit { flex: 0 1 270px; min-width: 0; }
+.compare { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rival { color: var(--yn-color-text-secondary); font-size: var(--yn-font-sm); overflow-wrap: anywhere; }
+.gap { font: 500 var(--yn-font-lg) / 1.2 var(--yn-font-mono); }
+.scale { position: relative; display: grid; gap: 2px; padding-block-start: 5px; }
+.scale::before { content: ''; height: 4px; background: repeating-linear-gradient(90deg, var(--yn-color-muted) 0 1px, transparent 1px 5%); }
+.myRule, .theirRule { appearance: none; display: block; width: 100%; border: 0; background: var(--yn-color-border); }
+.myRule { height: 4px; color: var(--yn-color-text); }
+.theirRule { height: 2px; color: var(--yn-color-muted); }
+.myRule::-webkit-progress-bar, .theirRule::-webkit-progress-bar { background: var(--yn-color-border); }
+.myRule::-webkit-progress-value, .theirRule::-webkit-progress-value { background: currentColor; }
+.myRule::-moz-progress-bar, .theirRule::-moz-progress-bar { background: currentColor; }
+@media (max-width: 680px) {
+  .band { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .team { flex-wrap: wrap; gap: 8px 14px; }
+  .points { margin-inline-start: auto; }
+}

@@ -52,11 +52,14 @@ export function reorderTheoryPaperQuestions(
   return reordered.map((question, order) => ({ ...question, order: order + 1 }))
 }
 
+export function validTheoryScore(score: number) {
+  return Number.isInteger(score) && score >= 1 && score <= 2_147_483_647
+}
+
 export function validateTheoryPaper(paper: TheoryPaperEditModel) {
-  const normalized = normalizedTheoryPaper(paper)
-  const questions = normalized.questions ?? []
+  const questions = [...(paper.questions ?? [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
   const issues: string[] = []
-  if (!normalized.title) issues.push('请输入试卷名称。')
+  if (!paper.title.trim()) issues.push('请输入试卷名称。')
   if (!questions.length) issues.push('试卷至少需要一道题目。')
   const sourceIds = questions
     .map((question) => question.sourceQuestionId)
@@ -64,7 +67,8 @@ export function validateTheoryPaper(paper: TheoryPaperEditModel) {
   if (new Set(sourceIds).size !== sourceIds.length) issues.push('同一道题库题目不能重复加入试卷。')
   questions.forEach((question, index) => {
     const questionIssues = validateTheoryQuestion(question)
-    if ((question.score ?? 0) <= 0) questionIssues.push('分值必须大于 0。')
+    const score = question.score ?? 0
+    if (!validTheoryScore(score)) questionIssues.push('请输入有效的正整数分值。')
     if (questionIssues.length) issues.push(`第 ${index + 1} 题：${questionIssues.join(' ')}`)
   })
   return issues

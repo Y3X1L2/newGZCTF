@@ -1,0 +1,49 @@
+.page {
+  --hairline-divider: none;
+  --hairline-inset: var(--yn-space-3);
+  --hairline-hover: var(--yn-color-canvas-raised);
+  --hairline-padding-block: var(--yn-space-3);
+  --yn-section-heading-margin: 0;
+  --yn-section-align: center;
+  --yn-section-title-size: var(--yn-font-xl);
+  overflow-wrap: anywhere;
+}
+
+.task {
+  composes: heading from "../../shared/EditorLayout.module.css";
+  padding: var(--yn-space-3) 0;
+}
+
+.caption {
+  margin-inline-end: var(--yn-space-3);
+  vertical-align: middle;
+  font: 400 var(--yn-font-sm)/1.5 var(--yn-font-sans);
+  color: var(--yn-color-muted);
+}
+
+.label {
+  font: 600 var(--yn-font-md)/1.5 var(--yn-font-sans);
+}
+
+.detail {
+  color: var(--yn-color-text-secondary);
+  font-size: var(--yn-font-sm);
+}
+
+.failure {
+  color: var(--yn-color-danger);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--yn-space-2);
+  font-size: var(--yn-font-sm);
+  color: var(--yn-color-text-secondary);
+}
+
+.block {
+  display: grid;
+  gap: var(--yn-space-1);
+  min-width: 0;
+}

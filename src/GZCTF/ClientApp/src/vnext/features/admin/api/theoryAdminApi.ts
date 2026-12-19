@@ -4,6 +4,8 @@ import api, {
   TheoryResultsModel,
 } from '@Api'
 
+export const THEORY_LIMIT = 5000
+
 export interface TheoryQuestionQuery {
   keyword?: string
   count?: number
@@ -14,7 +16,7 @@ export const theoryAdminKeys = {
   questions: (query: TheoryQuestionQuery = {}) => [
     'vnext:admin:theory-questions',
     query.keyword ?? '',
-    query.count ?? 5000,
+    query.count ?? THEORY_LIMIT,
     query.skip ?? 0,
   ] as const,
   paper: (gameId: number) => ['vnext:admin:theory-paper', gameId] as const,
@@ -32,7 +34,7 @@ export const theoryAdminApi = {
   async listQuestions(query: TheoryQuestionQuery = {}) {
     const response = await api.theoryAdmin.theoryAdminGetQuestions({
       keyword: query.keyword?.trim() || undefined,
-      count: Math.min(5000, Math.max(1, query.count ?? 5000)),
+      count: Math.min(THEORY_LIMIT, Math.max(1, query.count ?? THEORY_LIMIT)),
       skip: Math.max(0, query.skip ?? 0),
     })
     return Array.isArray(response.data) ? response.data : []

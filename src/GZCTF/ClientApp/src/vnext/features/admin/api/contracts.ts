@@ -323,7 +323,7 @@ export interface GlobalInstanceInventory {
   source: 'node-resources' | 'legacy-containers'
   items: GlobalInstanceItem[]
   totalNodes: number
-  loadedNodes: number
+  loadedNodeIds: string[]
   failures: GlobalInstanceNodeFailure[]
   collectedAt: number
 }

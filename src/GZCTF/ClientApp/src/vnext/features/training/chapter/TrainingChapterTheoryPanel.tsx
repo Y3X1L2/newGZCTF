@@ -1,9 +1,8 @@
-import { ArrowRight, FileQuestion } from 'lucide-react'
-import { Link } from 'react-router'
-import { TrainingCourseChapterModel } from '@Api'
-import { StatusPill } from '../../../shared/Primitives'
-import styles from './TrainingChapterPage.module.css'
-import { trainingChapterProgress } from './trainingChapterDomain'
+import { ArrowRight } from 'lucide-react'
+import type { TrainingCourseChapterModel } from '@Api'
+import { ActionLink, SectionHeader } from '../../../shared'
+import styles from './ChapterTasks.module.css'
+import type { trainingChapterProgress } from './trainingChapterDomain'
 
 interface TrainingChapterTheoryPanelProps {
   courseId: number
@@ -19,35 +18,26 @@ export function TrainingChapterTheoryPanel({
   progress,
 }: TrainingChapterTheoryPanelProps) {
   const paper = chapter.theoryPaper
-  if (!paper) return null
-
+  if (!paper?.isPublished) return null
+  const facts = [
+    paper.questionCount != null && `${paper.questionCount} 题`,
+    paper.totalScore != null && `满分 ${paper.totalScore} 分`,
+    progress.theoryRate > 0 && `达标线 ${progress.theoryRate}%`,
+    progress.theorySubmitted && `本次得分 ${progress.theoryScore}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <section className={styles.theorySection} id="chapter-theory">
-      <div className={styles.theoryIdentity}>
-        <FileQuestion size={22} />
-        <div>
-          <span>AFTER-CLASS EXERCISE</span>
-          <h2>{paper.title || '课后练习'}</h2>
-          <p>
-            {paper.questionCount ?? 0} 题 · 满分 {paper.totalScore ?? 0} 分 · 章节要求 {progress.theoryRate}%
-          </p>
-        </div>
-      </div>
-      <div className={styles.theoryResult}>
-        {progress.theorySubmitted ? (
-          <StatusPill tone={progress.theorySatisfied ? 'success' : 'warning'}>
-            {progress.theorySatisfied ? '已达到要求' : `得分 ${progress.theoryScore}/${progress.theoryTotal}`}
-          </StatusPill>
-        ) : (
-          <StatusPill>尚未提交</StatusPill>
-        )}
-        {paper.isPublished ? (
-          <Link className={styles.primaryLink} to={`/training/courses/${courseId}/chapters/${chapterId}/theory`}>
-            {progress.theorySubmitted ? '查看答卷' : '进入练习'}
-            <ArrowRight size={17} />
-          </Link>
-        ) : null}
-      </div>
+    <section className={styles.task} id="chapter-theory" aria-label="课后测验">
+      <SectionHeader
+        title={paper.title || '课后测验'}
+        description={facts}
+        actions={
+          <ActionLink shape="pill" to={`/training/courses/${courseId}/chapters/${chapterId}/theory`}>
+            {progress.theorySubmitted ? '查看答卷' : '开始测验'} <ArrowRight size={16} aria-hidden />
+          </ActionLink>
+        }
+      />
     </section>
   )
 }

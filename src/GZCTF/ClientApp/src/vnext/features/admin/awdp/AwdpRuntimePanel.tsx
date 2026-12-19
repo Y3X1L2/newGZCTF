@@ -1,5 +1,7 @@
-import { ExternalLink, RotateCcw, Search, Undo2 } from 'lucide-react'
+import { TableIdentity } from '../shared/TableIdentity'
+import { ExternalLink, RotateCcw, Undo2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { IconButton, SearchInput, PopoverSelect } from '../../../shared'
 import { VNextConfirmDialog } from '../../../shared/Interaction'
 import { AwdpInstance, checkerMeta } from '../../awdp/awdpDomain'
 import { AdminDataColumn, DataTable, FilterToolbar, StatusBadge, ToolbarGroup } from '../shared/AdminWorkbench'
@@ -9,23 +11,25 @@ type Confirmation = { kind: 'recover' | 'reset'; instance: AwdpInstance }
 
 export function AwdpRuntimePanel({
   instances,
-  operation,
+  disabled,
   onAction,
 }: {
   instances: AwdpInstance[]
-  operation: string | null
+  disabled: boolean
   onAction: (kind: 'recover' | 'reset', instance: AwdpInstance) => Promise<boolean>
 }) {
+  const [abnormal, setAbnormal] = useState(false)
   const [query, setQuery] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const visible = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase('zh-CN')
     return instances.filter(
       (item) =>
-        !keyword ||
-        `${item.serviceName} ${item.teamName} ${item.ipAddress ?? ''}`.toLocaleLowerCase('zh-CN').includes(keyword)
+        (!abnormal || !item.running || ['danger', 'warning'].includes(checkerMeta(item.checkerStatus).tone)) &&
+        (!keyword ||
+        `${item.serviceName} ${item.teamName} ${item.ipAddress ?? ''}`.toLocaleLowerCase('zh-CN').includes(keyword))
     )
-  }, [instances, query])
+  }, [instances, query, abnormal])
   const columns = useMemo<AdminDataColumn<AwdpInstance>[]>(
     () => [
       {
@@ -33,10 +37,7 @@ export function AwdpRuntimePanel({
         header: '服务 / 战队',
         width: 'wide',
         render: (item) => (
-          <div className={styles.identity}>
-            <strong>{item.serviceName}</strong>
-            <small>{item.teamName}</small>
-          </div>
+          <TableIdentity title={item.serviceName} detail={item.teamName} />
         ),
       },
       {
@@ -56,7 +57,7 @@ export function AwdpRuntimePanel({
       },
       {
         id: 'running',
-        header: '运行状态',
+        header: '运行状态', visibility: 'tablet',
         width: 'medium',
         render: (item) => (
           <StatusBadge tone={item.running ? 'success' : 'danger'}>{item.running ? '运行中' : '已停止'}</StatusBadge>
@@ -88,31 +89,31 @@ export function AwdpRuntimePanel({
         align: 'right',
         width: 'compact',
         render: (item) => (
-          <span className={styles.rowActions}>
-            <button
-              aria-label={`重置 ${item.teamName} ${item.serviceName}`}
-              disabled={operation !== null}
+          <ToolbarGroup inline>
+            <IconButton size="sm" tone="ghost"
+              label={`重置 ${item.teamName} ${item.serviceName}`}
+              disabled={disabled}
               onClick={() => setConfirmation({ kind: 'reset', instance: item })}
               type="button"
             >
               <RotateCcw size={16} />
-            </button>
-            <button
-              aria-label={`恢复 ${item.teamName} ${item.serviceName}`}
-              disabled={operation !== null}
+            </IconButton>
+            <IconButton size="sm" tone="ghost"
+              label={`恢复 ${item.teamName} ${item.serviceName}`}
+              disabled={disabled}
               onClick={() => setConfirmation({ kind: 'recover', instance: item })}
               type="button"
             >
               <Undo2 size={16} />
-            </button>
-          </span>
+            </IconButton>
+          </ToolbarGroup>
         ),
       },
     ],
-    [operation]
+    [disabled]
   )
   const execute = async () => {
-    if (!confirmation) return false
+    if (!confirmation || disabled) return false
     const success = await onAction(confirmation.kind, confirmation.instance)
     if (success) setConfirmation(null)
     return success
@@ -121,24 +122,17 @@ export function AwdpRuntimePanel({
     <>
       <FilterToolbar>
         <ToolbarGroup grow>
-          <label className={styles.searchBox}>
-            <Search size={16} />
-            <input
-              aria-label="搜索 AWDP 实例"
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="服务、战队或入口"
-              type="search"
-              value={query}
-            />
-          </label>
+          <SearchInput shape="rounded" label="搜索 AWDP 实例" onValueChange={setQuery} placeholder="服务、战队或入口" value={query} />
         </ToolbarGroup>
-        <span className={styles.helper}>共 {instances.length} 个实例</span>
+        <PopoverSelect label="筛选实例" shape="rounded" value={abnormal ? 'issues' : 'all'}
+          options={[{ value: 'all', label: '全部实例' }, { value: 'issues', label: '只看异常' }]}
+          onChange={next => setAbnormal(next === 'issues')} />
       </FilterToolbar>
       <DataTable
         caption="AWDP 实例矩阵"
         columns={columns}
-        emptyDescription="开始 AWDP 后，队伍服务实例会显示在这里。"
-        emptyTitle="暂无 AWDP 实例"
+        emptyDescription={instances.length ? "试试其他关键词或筛选条件。" : "开始 AWDP 后，队伍服务实例会显示在这里。"}
+        emptyTitle={instances.length ? "没有符合条件的实例" : "暂无 AWDP 实例"}
         rowKey={(item) => item.instanceId || `${item.serviceId}:${item.teamId}`}
         rows={visible}
       />

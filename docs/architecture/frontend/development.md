@@ -16,6 +16,12 @@
 
 `docs/archive/`、废弃原型目录和历史页面只用于追溯，不能直接复制回正式依赖图。
 
+## 正式开发入口
+
+在主站 `src/GZCTF/ClientApp` 维护页面、设计、测试、生成客户端和依赖锁。独立仓库用于实验，有需要时在主站分支审核并引入改动。以主站后端 OpenAPI 为准，在 ClientApp 运行 `pnpm genapi` 后审核差异。更新工具链时同步核对 package.json、锁文件和 Quality 工作流。
+
+`pnpm dev` 对接业务后端，`pnpm dev:demo` 仅供本地样例展示，`pnpm preview` 预览构建结果。演示模块不进入正式页面或生产发布包。交互修改按[设计语言](design-language.md)复核字体、插图、状态、焦点和动效。
+
 ## 2. 代码边界
 
 依赖方向固定为：

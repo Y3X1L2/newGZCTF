@@ -1,0 +1,121 @@
+.section {
+  display: grid;
+  grid-template-columns: clamp(208px, 17vw, 252px) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--yn-context-height));
+}
+
+.sidebar {
+  position: sticky;
+  top: var(--yn-context-height);
+  align-self: start;
+  height: calc(100dvh - var(--yn-context-height));
+  padding: var(--yn-space-7) var(--yn-space-4);
+  background: var(--yn-color-canvas-raised);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.title {
+  margin: 0 var(--yn-space-4) var(--yn-space-5);
+  font: 500 var(--yn-font-xl)/1.5 var(--yn-font-serif);
+  overflow-wrap: anywhere;
+}
+
+.menu {
+  display: grid;
+  gap: var(--yn-space-4);
+}
+
+.groupTitle {
+  align-self: end;
+  padding: 0 var(--yn-space-4) var(--yn-space-2);
+  font-size: var(--yn-font-xs);
+  color: var(--yn-color-muted);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--yn-color-muted);
+  font-family: var(--yn-font-mono);
+}
+
+.count[data-kind='pending'] {
+  color: var(--yn-color-warning);
+}
+
+.links[data-orientation='vertical'] {
+  --segment-selection-fill: var(--yn-color-surface);
+  --segment-selection-border: transparent;
+  --segment-font: var(--yn-font-sm);
+  --segment-vertical-radius: var(--yn-radius-md);
+  padding: 0;
+  border: none;
+}
+
+.away {
+  margin-left: auto;
+}
+
+.workspace {
+  --yn-page-gutter: clamp(20px, 3vw, 48px);
+  min-width: 0;
+}
+
+.mobile {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .section {
+    display: block;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobile {
+    display: flex;
+    padding: var(--yn-space-3) var(--yn-page-gutter) 0;
+  }
+
+  .caption {
+    max-width: calc(100vw - 112px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .workspace {
+    --yn-page-gutter: clamp(16px, 4vw, 32px);
+  }
+
+  .links[data-orientation='vertical'] {
+    --segment-selection-fill: var(--yn-color-canvas-raised);
+  }
+}
+
+.detailWorkspace {
+  --yn-compact-header-padding: 0;
+}
+
+@media (max-width: 600px) {
+  .detailWorkspace {
+    --yn-table-wide-min: 120px;
+  }
+}
+
+.backLink {
+  margin-inline: var(--yn-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--yn-space-2);
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+  width: fit-content;
+  min-height: 32px;
+}
+
+.backLink:hover {
+  color: var(--yn-color-focus);
+}

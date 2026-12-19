@@ -1,0 +1,111 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.panel[data-padding='md'] {
+  padding-block: var(--home-panel-padding, clamp(18px, 2vw, 24px));
+}
+
+
+.projects {
+  display: grid;
+  gap: clamp(6px, 1.1vh, 10px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  display: grid;
+  min-width: 0;
+  height: clamp(62px, 8.5vh, 88px);
+  grid-template-columns: clamp(64px, 22%, 104px) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--yn-color-border);
+  border-radius: var(--yn-radius-lg);
+  background: var(--yn-color-surface);
+  color: var(--yn-color-text);
+  transition:
+    box-shadow var(--yn-motion-fast) var(--yn-ease-standard),
+    border-color var(--yn-motion-fast) var(--yn-ease-standard);
+}
+
+.project:focus-visible {
+  border-color: var(--yn-color-border-strong);
+}
+
+@media (hover: hover) {
+  .project:hover {
+    border-color: var(--yn-color-border-strong);
+    box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--yn-color-ink) 38%, transparent);
+  }
+}
+
+.tile {
+  display: block;
+  align-self: stretch;
+  height: 100%;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.copy {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  gap: 3px;
+  padding-inline: clamp(10px, 1.3vw, 16px);
+}
+
+.title,
+.details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-family: var(--yn-font-serif);
+  font-size: clamp(15px, 2.3vh, 18px);
+  line-height: 1.3;
+}
+
+.details,
+.note,
+.empty {
+  color: var(--yn-color-muted);
+  font-size: var(--yn-font-sm);
+}
+
+.label[data-live] {
+  color: var(--yn-color-brand);
+}
+
+.progress {
+  display: inline-block;
+  width: min(56px, 16%);
+  height: 3px;
+  margin-inline-end: 6px;
+  overflow: hidden;
+  border-radius: var(--yn-radius-pill);
+  background: color-mix(in srgb, var(--yn-color-text) 12%, transparent);
+  vertical-align: middle;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  background: var(--yn-color-text);
+}
+
+.empty {
+  margin: auto;
+  padding-block: var(--yn-space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project {
+    transition: none;
+  }
+}

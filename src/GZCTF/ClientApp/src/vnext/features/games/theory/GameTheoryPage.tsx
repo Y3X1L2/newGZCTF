@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react'
 import { TheoryAnswerSheetEditModel, TheoryPlayerPaperModel } from '@Api'
+import { PageShell } from '../../../shared/Layout'
 import { DataState } from '../../../shared/Primitives'
 import { TheoryExamWorkbench } from '../../theory/workbench/TheoryExamWorkbench'
 import { useGameWorkspace } from '../workspace/GameWorkspaceShell'
-import styles from './GameTheoryPage.module.css'
 import { theoryPlayerApi, useGameTheoryPaper } from './theoryPlayerApi'
 
 export function GameTheoryPage() {
@@ -37,7 +37,7 @@ export function GameTheoryPage() {
   )
 
   return (
-    <div className={styles.page}>
+    <PageShell>
       {!paper && !error ? (
         <DataState loading title="理论考试加载中" />
       ) : error || !paper ? (
@@ -51,6 +51,6 @@ export function GameTheoryPage() {
           submit={submit}
         />
       )}
-    </div>
+    </PageShell>
   )
 }

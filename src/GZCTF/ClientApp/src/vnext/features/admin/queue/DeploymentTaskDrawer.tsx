@@ -1,25 +1,24 @@
 import { ExternalLink, XCircle } from 'lucide-react'
-import { Link } from 'react-router'
-import { ActionButton, InlineFeedback } from '../../../shared/Interaction'
-import { DataState } from '../../../shared/Primitives'
+import { useState } from 'react'
+import {
+  ActionButton,
+  ActionLink,
+  DetailDrawer,
+  EditorSection,
+  InlineFeedback,
+  StatusBadge,
+  ToolbarGroup,
+} from '../../../shared'
 import type { DeploymentTask, DeploymentTaskDetail } from '../api'
-import { DetailDrawer, StatusBadge } from '../shared/AdminWorkbench'
+import { AdminFact } from '../shared/AdminFact'
+import layout from '../shared/EditorLayout.module.css'
 import {
   deploymentSlotsLabel,
   deploymentStageLabel,
   deploymentStatusMeta,
   formatAdminDate,
+  formatDeploymentDuration,
 } from './deploymentQueuePresentation'
-import styles from './AdminQueuePage.module.css'
-
-function Fact({ label, value, wide = false }: { label: string; value: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className={wide ? styles.detailWide : undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  )
-}
 
 export function DeploymentTaskDrawer({
   task,
@@ -30,99 +29,103 @@ export function DeploymentTaskDrawer({
   onClose,
   onCancel,
 }: {
-  task: DeploymentTask | null
+  task: DeploymentTask
   detail?: DeploymentTaskDetail
   detailError?: unknown
   detailLoading: boolean
-  cancelPending: boolean
+  cancelPending?: boolean
   onClose: () => void
-  onCancel: () => void
+  onCancel?: () => void
 }) {
-  const status = task ? deploymentStatusMeta(task.statusKey) : null
-  const correlationId = detail?.correlationId ?? task?.correlationId ?? task?.id
-
+  const [expanded, setExpanded] = useState(false)
+  const status = deploymentStatusMeta(task.statusKey)
+  const startedAt = task.startedAt ?? detail?.startedAt
+  const completedAt = task.completedAt ?? detail?.completedAt
+  const waiting = status.active && startedAt == null
+  const ranked = waiting && task.queuePosition > 0
+  const duration = formatDeploymentDuration({ ...task, startedAt: startedAt ?? null, completedAt: completedAt ?? null })
+  const correlationId = task.correlationId || detail?.correlationId
+  const error = task.errorMessage || detail?.errorMessage
+  const node = task.targetNodeName || detail?.targetNodeName || task.targetNodeLabel
+  const result = detail?.resultHost
+    ? detail.resultHost + (detail.resultPort ? ':' + detail.resultPort : '')
+    : task.result
+  const stageCode = task.stage ?? detail?.stage
+  const stage = deploymentStageLabel(stageCode, task.stageMessage)
+  const resource = task.challengeLabel || detail?.resourceDisplayName
+  const hasSlots = task.dockerSlots > 0 || task.vmSlots > 0
   return (
     <DetailDrawer
-      description={task ? `${task.typeLabel} · ${task.actionLabel}` : undefined}
+      open
+      title={task.requestLabel}
+      onClose={onClose}
       footer={
-        task && status?.active ? (
-          <ActionButton
-            disabled={cancelPending}
-            icon={<XCircle size={16} />}
-            onClick={onCancel}
-            tone="danger"
-            type="button"
-          >
+        status.active && onCancel && (
+          <ActionButton disabled={cancelPending} icon={<XCircle size={16} />} onClick={onCancel} tone="danger">
             {cancelPending ? '取消确认中' : '取消任务'}
           </ActionButton>
-        ) : undefined
+        )
       }
-      onClose={onClose}
-      open={Boolean(task)}
-      title={task?.requestLabel ?? '部署任务详情'}
     >
-      {detailLoading ? (
-        <DataState description="正在读取部署阶段和关联错误。" loading title="任务详情加载中" />
-      ) : detailError ? (
-        <InlineFeedback tone="danger">任务详情暂时不可用，列表中的基础状态仍然有效。</InlineFeedback>
-      ) : task ? (
-        <div className={styles.detailBody}>
-          <section className={styles.detailIdentity}>
-            <div>
-              <span>任务 {task.id.slice(0, 8)}</span>
-              <strong>{task.requestLabel}</strong>
-            </div>
-            <StatusBadge pulse={status?.active} tone={status?.tone}>
-              {cancelPending ? '取消确认中' : status?.label}
+      <div className={layout.stack}>
+        <EditorSection
+          title={ranked ? `排队第 ${task.queuePosition} 位` : status.active ? stage : '执行结果'}
+          actions={
+            <StatusBadge pulse={status.active} tone={status.tone}>
+              {status.label}
             </StatusBadge>
-          </section>
-
-          {cancelPending ? (
-            <InlineFeedback>取消请求已经提交，任务会保留到服务端确认终态。</InlineFeedback>
-          ) : null}
-          {task.errorMessage || detail?.errorMessage ? (
-            <InlineFeedback tone="danger">{detail?.errorMessage || task.errorMessage}</InlineFeedback>
-          ) : null}
-
-          <dl className={styles.detailGrid}>
-            <Fact label="资源类型" value={task.typeLabel} />
-            <Fact label="操作" value={task.actionLabel} />
-            <Fact label="当前阶段" value={deploymentStageLabel(detail?.stage ?? task.stage, task.stageMessage)} />
-            <Fact label="槽位" value={deploymentSlotsLabel(task)} />
-            <Fact label="目标节点" value={task.targetNodeLabel || '尚未分配'} wide />
-            <Fact
-              label="执行结果地址"
-              value={
-                detail?.resultHost
-                  ? `${detail.resultHost}${detail.resultPort ? `:${detail.resultPort}` : ''}`
-                  : task.result || '—'
-              }
-              wide
-            />
-            <Fact label="所有者" value={task.ownerLabel || detail?.subjectDisplayName || '—'} />
-            <Fact label="业务资源" value={task.challengeLabel || detail?.resourceDisplayName || '—'} />
-            <Fact label="镜像" value={task.image || '—'} wide />
-            <Fact label="创建时间" value={formatAdminDate(task.createdAt)} />
-            <Fact label="开始时间" value={formatAdminDate(task.startedAt)} />
-            <Fact label="完成时间" value={formatAdminDate(task.completedAt)} />
-            <Fact label="队列位置" value={task.queuePosition > 0 ? `第 ${task.queuePosition} 位` : '—'} />
-            <Fact label="阶段说明" value={task.stageMessage || '暂无阶段说明。'} wide />
-            <Fact label="阻塞原因" value={task.blockedReasonCode || '—'} wide />
-            <Fact label="错误分类" value={detail?.errorCategory ?? '—'} />
-            <Fact label="错误代码" value={detail?.errorCode || '—'} />
-            <Fact label="可重试" value={detail?.retryable === null || detail?.retryable === undefined ? '—' : detail.retryable ? '是' : '否'} />
-            <Fact label="任务 ID" value={task.id} wide />
-            <Fact label="关联 ID" value={correlationId || '—'} wide />
+          }
+        >
+          {error && <InlineFeedback tone="danger">{error}</InlineFeedback>}
+          {task.stageMessage &&
+            (!status.active || (ranked && !stageCode) || task.stageMessage !== stage) &&
+            task.stageMessage !== error && <InlineFeedback>{task.stageMessage}</InlineFeedback>}
+          <dl className={layout.facts}>
+            <AdminFact label={waiting ? '已等待' : startedAt != null ? '执行耗时' : '总耗时'} value={duration} />
+            <AdminFact label="目标节点" value={node} />
+            {ranked && stageCode != null && stageCode !== 0 && <AdminFact label="当前阶段" value={stage} />}
+            {status.active && <AdminFact label="阻塞原因" value={task.blockedReasonCode} wide />}
+            <AdminFact label="所有者" value={task.ownerLabel || detail?.subjectDisplayName} />
+            <AdminFact label="资源需求" value={hasSlots ? deploymentSlotsLabel(task) : task.typeLabel} />
+            <AdminFact label="所属赛事" value={task.gameLabel} />
+            {resource && !task.requestLabel.includes(resource) && <AdminFact label="业务资源" value={resource} />}
+            {task.image && task.image !== resource && <AdminFact label="镜像" value={task.image} wide />}
+            <AdminFact label="执行结果地址" value={result} wide />
+            <AdminFact label="创建时间" value={formatAdminDate(task.createdAt)} />
+            {startedAt != null && <AdminFact label="开始时间" value={formatAdminDate(startedAt)} />}
+            {completedAt != null && <AdminFact label="完成时间" value={formatAdminDate(completedAt)} />}
+            {!status.active && detail?.retryable != null && (
+              <AdminFact label="可重试" value={detail.retryable ? '是' : '否'} />
+            )}
           </dl>
-
-          {correlationId ? (
-            <Link className={styles.correlationLink} to={`/admin/logs?correlationId=${encodeURIComponent(correlationId)}`}>
-              查看关联日志
-              <ExternalLink size={14} />
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+        </EditorSection>
+        {detailLoading && (
+          <span role="status" className={layout.note}>
+            正在读取任务详情…
+          </span>
+        )}
+        {detailError ? <InlineFeedback tone="danger">详情读取失败，当前显示列表中的任务信息。</InlineFeedback> : null}
+        <ToolbarGroup>
+          <ActionButton size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? '收起技术信息' : '技术信息'}
+          </ActionButton>
+          {correlationId && (
+            <ActionLink size="sm" to={'/admin/logs?correlationId=' + encodeURIComponent(correlationId)}>
+              查看关联日志 <ExternalLink size={14} />
+            </ActionLink>
+          )}
+        </ToolbarGroup>
+        {expanded && (
+          <dl className={layout.facts}>
+            <AdminFact label="任务 ID" value={task.id} wide />
+            {correlationId !== task.id && <AdminFact label="关联 ID" value={correlationId} wide />}
+            <AdminFact label="资源类型" value={task.typeLabel} />
+            <AdminFact label="操作" value={task.actionLabel} />
+            <AdminFact label="错误分类" value={detail?.errorCategory} />
+            <AdminFact label="错误代码" value={detail?.errorCode} />
+          </dl>
+        )}
+      </div>
     </DetailDrawer>
   )
 }
