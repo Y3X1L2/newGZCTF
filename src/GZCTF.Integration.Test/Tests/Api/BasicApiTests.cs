@@ -16,6 +16,16 @@ public class BasicApiTests(GZCTFApplicationFactory factory, ITestOutputHelper ou
 {
     private readonly HttpClient _client = factory.CreateClient();
 
+    [Theory]
+    [InlineData("/api/v1/deployment-targets")]
+    [InlineData("/api/open/v1/not-an-endpoint")]
+    public async Task MissingApi_DoesNotReturnTheFrontend(string url)
+    {
+        using var response = await _client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Fact]
     public async Task Server_IsRunning_AndResponding()
     {

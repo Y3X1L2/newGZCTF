@@ -8,6 +8,7 @@ using GZCTF.Repositories.Interface;
 using GZCTF.Services;
 using GZCTF.Services.Config;
 using GZCTF.Services.Fleet;
+using GZCTF.Services.Training;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -669,56 +670,13 @@ public class TrainingCourseController(
             model.ProgressStatus = CourseProgressStatus(model.TotalChapterCount, model.CompletedChapterCount,
                 progress?.ChallengeSolvedCount ?? 0);
 
-        if (model.Chapters.Count > 0)
+        await TrainingCourseDetailQuery.PopulateChaptersAsync(context, course, model, user.Id, token);
+        foreach (var chapter in model.Chapters)
         {
-            var chapterIds = model.Chapters.Select(c => c.Id).ToArray();
-            var links = await context.TrainingCourseChapterChallenges
-                .AsNoTracking()
-                .Where(link => link.CourseId == courseId && chapterIds.Contains(link.ChapterId))
-                .OrderBy(link => link.Order)
-                .ThenBy(link => link.ChapterId)
-                .ToArrayAsync(token);
-            var linksByChapterId = links.ToLookup(link => link.ChapterId);
-            var linksByChallengeId = links.ToLookup(link => link.ExerciseChallengeId);
-            var courseChallenges = course.Challenges.ToDictionary(challenge => challenge.ExerciseChallengeId);
-            foreach (var challenge in model.Challenges)
-                challenge.ChapterId = linksByChallengeId[challenge.ExerciseChallengeId].FirstOrDefault()?.ChapterId;
-
-            var papers = await context.TrainingCourseChapterTheoryPapers
-                .AsNoTracking()
-                .Include(p => p.Questions)
-                .Where(p => p.CourseId == courseId && chapterIds.Contains(p.ChapterId))
-                .ToArrayAsync(token);
-            var paperIds = papers.Select(p => p.Id).ToArray();
-            var sheets = paperIds.Length == 0
-                ? Array.Empty<TrainingCourseChapterTheorySheet>()
-                : await context.TrainingCourseChapterTheorySheets
-                    .AsNoTracking()
-                    .Where(s => s.UserId == user.Id && paperIds.Contains(s.PaperId))
-                    .ToArrayAsync(token);
-            var sheetsByPaperId = sheets
-                .GroupBy(sheet => sheet.PaperId)
-                .ToDictionary(
-                    group => group.Key,
-                    group => group.OrderByDescending(sheet => sheet.AttemptNumber).ThenByDescending(sheet => sheet.Id).First());
-            var papersByChapterId = papers.ToDictionary(
-                p => p.ChapterId,
-                p => TrainingCourseChapterTheorySummaryModel.FromPaper(
-                    p,
-                    sheetsByPaperId.GetValueOrDefault(p.Id)));
-
-            foreach (var chapter in model.Chapters)
-            {
-                var chapterProgress = chapterProgresses.GetValueOrDefault(chapter.Id);
-                chapter.ProgressStatus = chapterProgress?.Status;
-                chapter.ReadPercent = chapterProgress?.ReadPercent ?? 0;
-                chapter.CompletedAt = chapterProgress?.CompletedAt;
-                chapter.Challenges = linksByChapterId[chapter.Id]
-                    .Select(link => TrainingCourseChallengeModel.FromChallenge(
-                        courseChallenges[link.ExerciseChallengeId], chapter.Id))
-                    .ToList();
-                chapter.TheoryPaper = papersByChapterId.GetValueOrDefault(chapter.Id);
-            }
+            var chapterProgress = chapterProgresses.GetValueOrDefault(chapter.Id);
+            chapter.ProgressStatus = chapterProgress?.Status;
+            chapter.ReadPercent = chapterProgress?.ReadPercent ?? 0;
+            chapter.CompletedAt = chapterProgress?.CompletedAt;
         }
 
         return Ok(model);

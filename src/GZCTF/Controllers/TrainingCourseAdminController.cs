@@ -116,9 +116,9 @@ public class TrainingCourseAdminController(
         return await CanEditCourse(actor, courseId, token) ? course : null;
     }
 
-    private async Task<LocalFile?> ResolveFile(string? hash, CancellationToken token) =>
+    private async Task<LocalFile?> ResolveFile(string? hash, CancellationToken token, LocalFile? current = null) =>
         string.IsNullOrWhiteSpace(hash)
-            ? null
+            ? current
             : await context.Files.SingleOrDefaultAsync(f => f.Hash == hash.Trim(), token);
 
     private async Task<Attachment?> ResolveAttachment(
@@ -465,14 +465,16 @@ public class TrainingCourseAdminController(
         if (course is null)
             return NotFound();
 
-        return Ok(TrainingCourseModel.FromCourse(
+        var model = TrainingCourseModel.FromCourse(
             course,
             canLearn: true,
             canEdit: true,
             canManageTeachers: await CanManageTeachers(actor, course, token),
             canManageEnrollments: true,
             canDelete: CanDeleteCourse(actor, course),
-            includeDetail: true));
+            includeDetail: true);
+        await TrainingCourseDetailQuery.PopulateChaptersAsync(context, course, model, learnerId: null, token);
+        return Ok(model);
     }
 
     [HttpPost]
@@ -1095,8 +1097,10 @@ public class TrainingCourseAdminController(
         if (!await CanEditCourse(actor, courseId, token))
             return NotFound();
 
-        var file = await ResolveFile(model.VideoFileHash, token);
-        if (!string.IsNullOrWhiteSpace(model.VideoFileHash) && file is null)
+        var file = model.VideoProvider == TrainingCourseVideoProvider.LocalFile
+            ? await ResolveFile(model.VideoFileHash, token)
+            : null;
+        if (model.VideoProvider == TrainingCourseVideoProvider.LocalFile && file is null)
             return BadRequest(new RequestResponse("视频文件不存在。"));
         if (model.ParentId.HasValue &&
             !await context.TrainingCourseChapters.AnyAsync(c => c.Id == model.ParentId.Value && c.CourseId == courseId, token))
@@ -1128,6 +1132,7 @@ public class TrainingCourseAdminController(
             return NotFound();
 
         var chapter = await context.TrainingCourseChapters
+            .Include(c => c.VideoFile)
             .SingleOrDefaultAsync(c => c.Id == chapterId && c.CourseId == courseId, token);
         if (chapter is null)
             return NotFound();
@@ -1137,8 +1142,11 @@ public class TrainingCourseAdminController(
             !await context.TrainingCourseChapters.AnyAsync(c => c.Id == model.ParentId.Value && c.CourseId == courseId, token))
             return BadRequest(new RequestResponse("父级章节不存在。"));
 
-        var file = await ResolveFile(model.VideoFileHash, token);
-        if (!string.IsNullOrWhiteSpace(model.VideoFileHash) && file is null)
+        var file = model.VideoProvider == TrainingCourseVideoProvider.LocalFile
+            ? await ResolveFile(model.VideoFileHash, token,
+                chapter.VideoProvider == TrainingCourseVideoProvider.LocalFile ? chapter.VideoFile : null)
+            : null;
+        if (model.VideoProvider == TrainingCourseVideoProvider.LocalFile && file is null)
             return BadRequest(new RequestResponse("视频文件不存在。"));
 
         FillChapter(chapter, model, file, actor);
@@ -1253,7 +1261,9 @@ public class TrainingCourseAdminController(
         if (!await CanEditCourse(actor, courseId, token))
             return NotFound();
 
-        var file = await ResolveFile(model.LocalFileHash, token);
+        var file = model.Type == TrainingCourseResourceType.File
+            ? await ResolveFile(model.LocalFileHash, token)
+            : null;
         if (model.Type == TrainingCourseResourceType.File && file is null)
             return BadRequest(new RequestResponse("本地资源文件不存在。"));
         if (model.Type != TrainingCourseResourceType.File && string.IsNullOrWhiteSpace(model.ExternalUrl))
@@ -1285,11 +1295,15 @@ public class TrainingCourseAdminController(
             return NotFound();
 
         var resource = await context.TrainingCourseResources
+            .Include(r => r.LocalFile)
             .SingleOrDefaultAsync(r => r.Id == resourceId && r.CourseId == courseId, token);
         if (resource is null)
             return NotFound();
 
-        var file = await ResolveFile(model.LocalFileHash, token);
+        var file = model.Type == TrainingCourseResourceType.File
+            ? await ResolveFile(model.LocalFileHash, token,
+                resource.Type == TrainingCourseResourceType.File ? resource.LocalFile : null)
+            : null;
         if (model.Type == TrainingCourseResourceType.File && file is null)
             return BadRequest(new RequestResponse("本地资源文件不存在。"));
         if (model.Type != TrainingCourseResourceType.File && string.IsNullOrWhiteSpace(model.ExternalUrl))
@@ -1991,6 +2005,33 @@ public class TrainingCourseAdminController(
             s.CourseId == courseId && s.ExerciseChallengeId == exerciseChallengeId, token);
 
         return Ok(TrainingCourseChallengeEditDetailModel.FromChallenge(link, chapterId, submissionCount));
+    }
+
+    [HttpPut("{courseId:int}/challenges/{exerciseChallengeId:int}/chapter")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(RequestResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeChallengeChapter(
+        [FromRoute] int courseId, [FromRoute] int exerciseChallengeId,
+        [FromBody] TrainingChapterBindingModel model, [FromServices] ITrainingChapterBinding binding,
+        CancellationToken token = default)
+    {
+        if (!await CanEditCourse(await CurrentUser(), courseId, token))
+            return NotFound();
+
+        var result = await binding.ChangeAsync(courseId, exerciseChallengeId, model.PreviousChapterId,
+            model.ChapterId, token);
+        if (result == ChapterBindingResult.Saved)
+        {
+            logger.SystemLog($"Changed course chapter binding: course={courseId}, challenge={exerciseChallengeId}, chapter={model.ChapterId}.",
+                TaskStatus.Success, LogLevel.Information);
+            return NoContent();
+        }
+        return result switch
+        {
+            ChapterBindingResult.InvalidChapter => BadRequest(new RequestResponse("课程章节不存在。")),
+            ChapterBindingResult.Stale => Conflict(new RequestResponse("绑定章节已变更，请刷新后重试。")),
+            _ => NotFound()
+        };
     }
 
     [HttpPut("{courseId:int}/challenges/{exerciseChallengeId:int}")]

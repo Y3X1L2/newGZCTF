@@ -71,7 +71,7 @@ public static class HandlerExtension
                 app.MapFallback(context =>
                 {
                     if (context.Request.Path.StartsWithSegments(
-                            "/api/open/v1", StringComparison.OrdinalIgnoreCase))
+                            "/api", StringComparison.OrdinalIgnoreCase))
                         return ExternalApiProblemDetails.WriteAsync(
                             context,
                             StatusCodes.Status404NotFound,
@@ -189,7 +189,7 @@ public static class HandlerExtension
         CancellationToken token = default)
     {
         if (context.Request.Path.StartsWithSegments(
-                "/api/open/v1", StringComparison.OrdinalIgnoreCase))
+                "/api", StringComparison.OrdinalIgnoreCase))
         {
             var problem = ExternalApiProblemDetails.Create(
                 context,
