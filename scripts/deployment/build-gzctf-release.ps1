@@ -30,11 +30,17 @@ New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
 
 & dotnet restore (Join-Path $repoRoot "src/GZCTF/GZCTF.csproj") -r linux-x64
 if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed with exit code $LASTEXITCODE" }
-& dotnet publish (Join-Path $repoRoot "src/GZCTF/GZCTF.csproj") `
-    -c $Configuration --no-restore -r linux-x64 --self-contained false `
-    -p:DebugType=None -p:DebugSymbols=false @frontendArgs `
-    -o $publishRoot
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+$previousWebCommit = $env:VITE_APP_GIT_SHA
+try {
+    $env:VITE_APP_GIT_SHA = $sourceCommit
+    & dotnet publish (Join-Path $repoRoot "src/GZCTF/GZCTF.csproj") `
+        -c $Configuration --no-restore -r linux-x64 --self-contained false `
+        -p:DebugType=None -p:DebugSymbols=false @frontendArgs `
+        -o $publishRoot
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+} finally {
+    $env:VITE_APP_GIT_SHA = $previousWebCommit
+}
 
 & $verifyWeb -Directory (Join-Path $publishRoot "wwwroot") -ExpectedCommit $sourceCommit
 
