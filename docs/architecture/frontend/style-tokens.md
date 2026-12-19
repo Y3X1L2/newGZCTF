@@ -2,6 +2,8 @@
 
 正式前端的语义变量定义在 [vnext/design/tokens.css](../../../src/GZCTF/ClientApp/src/vnext/design/tokens.css)，前缀为 `--yn-`。变量名与可用值以该文件为准；本页只解释使用规则，避免复制一份完整清单。
 
+品牌绿用于成功状态，信号橙用于重点提示，信息与焦点使用独立语义色。字体由本地 Fontsource 资源提供。色板、封面和交互示例见[设计语言](design-language.md)。
+
 ## 常用分组
 
 | 需要表达什么 | 当前变量示例 |

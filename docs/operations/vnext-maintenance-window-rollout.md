@@ -1,6 +1,6 @@
 # YINYU 生产发布与回滚手册
 
-更新时间：2026-08-16
+更新时间：2026-12-19
 
 本文是生产发布的现行操作入口。服务器地址、服务名、数据库容器名和发布版本必须在执行前从目标环境读取，不把某次发布的固定值当作永久事实。
 
@@ -45,13 +45,16 @@ dotnet test src/GZCTF.Test/GZCTF.Test.csproj -c Release
 
 ### 新版 Web 随主站发布
 
-新版 Web 在自己的检出目录执行 `pnpm build`。将该次构建的 `build` 目录传给主站打包脚本。下例假设两个检出目录同级，实际路径可调整。
+正式前端位于 `src/GZCTF/ClientApp`。在干净的主站检出目录使用 .NET 10 SDK、Node.js 24（至少 24.14）、pnpm 11.25.0 和 PowerShell 7。以下命令仅在本地构建发布包。
 
 ```powershell
-./scripts/deployment/build-gzctf-release.ps1 -ReleaseId "$(git rev-parse HEAD)" -FrontendArtifactDir ../webserver-vnext-redesign/build
+dotnet tool restore
+./scripts/deployment/build-gzctf-release.ps1
 ```
 
-传入目录后使用 `FrontendBuildMode=Artifact`，ASP.NET Core 从 `wwwroot` 托管这一份前端，沿用主站现有域名、API、附件和实时连接。无需额外运行 Node 服务。脚本核对前端文件摘要，并将前端提交记为 `frontendGitCommit`。省略参数仍会构建仓内 ClientApp，不用于这次新版发布。回退时整体切回上一个主站 release。
+默认按当前提交完整 SHA 创建 `artifacts/releases/<sha>/<sha>.tar.gz`。主站的 `dotnet publish` 默认以冻结锁文件安装依赖并执行 `pnpm build:artifact`，由 ASP.NET Core 托管生成的 `wwwroot`。正式包不运行预览服务或演示 API。域名、API、附件和实时连接沿用主站。回滚时整体切回上一个主站 release。
+
+如需复用 CI 制品，下载**同一提交**的 `gzctf-client-<sha>` 并解压，给打包脚本传入 `-FrontendArtifactDir <解压目录>`。PR 临时合并提交的制品不能直接用于另一个主线提交。默认构建与复用路径均核对发布目录的入口、清单、完整 SHA 和逐文件摘要，确认 `release-manifest.json` 中的 `frontendGitCommit` 与 `gitCommit` 一致。遇到旧目录冲突时保留原包，另选唯一的 `-ReleaseId`。
 
 ## 4. 数据库迁移
 

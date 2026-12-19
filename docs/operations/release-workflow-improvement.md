@@ -46,7 +46,7 @@ PR 与合入 `main` 的 CI 分别核验各自提交，发布应绑定完整主�
 
 ## 本轮处理
 
-- 本轮复用 PR CI 临时 merge `aee5…` 的前端 artifact：执行人已证明 PR head `f8f4…`、该临时 merge 与正式 merge `6d3117f4…` 的完整源码 tree 相同，并验证 `frontend-manifest.json` 和逐文件摘要。保留真实组件来源，不能把 artifact 标签改成正式 merge SHA。`FrontendBuildMode=Artifact` / `FrontendArtifactDir` 是 **csproj publish 属性**，[构建脚本](../../scripts/deployment/build-gzctf-release.ps1)尚无对应参数。
+- 本轮复用 PR CI 临时 merge `aee5…` 的前端 artifact：执行人已证明 PR head `f8f4…`、该临时 merge 与正式 merge `6d3117f4…` 的完整源码 tree 相同，并验证 `frontend-manifest.json` 和逐文件摘要。保留真实组件来源，不能把 artifact 标签改成正式 merge SHA。`FrontendBuildMode=Artifact` / `FrontendArtifactDir` 是 **csproj publish 属性**，[构建脚本](../../scripts/deployment/build-gzctf-release.ps1)在当时尚无对应参数。目前用法见[发布手册](vnext-maintenance-window-rollout.md#新版-web-随主站发布)。
 - Agent / GuestSupervisor 输入未变化，本轮通过已核验的 Git 外 hook 跳过其 publish，复用原制品并执行 main-only 发布，避免无关重建和重启；仓库脚本尚未提供 main-only 模式。复用来源及二进制摘要保留在发布证据中。
 - 本轮迁移采用该提交生成的精确前向 SQL 与容器 `psql`，由 stdin 输入；未构建 `efbundle`，也未把数据库连接秘密放入命令参数。后续部署包应明确迁移入口、起止头与摘要。
 - CI 等待期间并行准备制品、现场清单和备份/恢复所需文件；正式切换仍等主线门禁、备份恢复和升级验证齐备。
@@ -58,7 +58,7 @@ PR 与合入 `main` 的 CI 分别核验各自提交，发布应绑定完整主�
 
 | 改动 | 解决的现有问题 | 最小实现边界 |
 | --- | --- | --- |
-| 制品身份核验 | release manifest 只有当前 HEAD 与文件摘要，未绑定 CI 来源。`SkipPublish` 新建空目录、没有载入已有 publish 的入口，并非可直接使用的复用模式。Artifact publish 只检查 `index.html` 存在 | 构建脚本接受前端 artifact 路径，传递已有 publish 属性；校验完整 SHA、CI run / artifact 来源及逐文件摘要。PR checkout 使用 merge SHA，不能拿 PR head 标签当产物来源。跨提交复用须证明相关源码 tree、lockfile、工具链一致，单独保留组件来源与摘要，不能整体改标来源 SHA |
+| 制品身份核验 | 已核对前后端提交及文件摘要。CI 来源尚需复核 | 保存 CI run 和 artifact 来源，继续按同一 SHA 发布 |
 | 显式 stage / activate | [上传脚本](../../scripts/deployment/deploy-gzctf-release.py)上传后立即 activation；断线按大小续传，固定 180 秒会话缺少实际阶段回读 | 在同一脚本增加明确阶段参数。stage 只上传并校验归档，返回后停止；本轮已提供该入口，解包及目录准备仍待后续激活改造；activate 在维护窗口显式调用。重试先检查远端摘要、目录与当前软链接，避免重传或重复切换 |
 | 路径与组件适配 | [activate](../../scripts/deployment/activate-gzctf-release.sh)把 canonical 旧目录限制在默认 `/opt/gzctf/releases`，现场目录实际位于 `/srv/yinyu-data/releases`；同时固定停止、替换 Agent | 区分稳定入口 root 与现场核验的 canonical release root；组件清单沿用 manifest，main-only 只触及 Main。失败时保留失败目录、输出和摘要供排查，继续保留旧 release |
 | 一份执行回执 | [备份](../../scripts/validation/preprod-database-backup.sh)与[恢复升级](../../scripts/validation/preprod-database-restore-migrate.sh)已有摘要和耗时，但后者 `diff || true` 只报告差异，activate 不核验备份/恢复证明；全表与核心计数还重复查询 | 每个 release 留一份脱敏执行报告，记录各阶段开始/结束、备份摘要、恢复与迁移头、旧/新链接和冒烟结果。核心计数从该次全表结果提取，减少重复往返。非预期差异阻止 activation；重试以现场事实和匹配的报告接续 |
