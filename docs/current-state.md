@@ -32,7 +32,7 @@
 | 身份 / AWDP | 管理员删除队长会退队/交接并匿名保留历史，凭据和会话撤销；10-18临时队长真实删除、旧会话401、新登录401及SQL清理断言通过；未删除既有用户 | [Identity](modules/identity/development.md)；Portal SSO和AWDP仍需专门真实验收，见[Open API](operations/open-api-integration.md)、[AWDP手册](modules/awdp/guides/manual-acceptance.md) |
 | 管理日志 | 列表显示操作者、动作、对象与结果；详情无二级折叠，正常事件不展示空错误；例行ACK/HTTP明细降噪，历史缺失身份/结果显示未知；真实请求记录User/admin/IP，后台标System | [日志改造](records/2026-10-14-logs-readability.md)、[现场验收](records/2026-10-16-logs-browser-acceptance.md)、[Audit](modules/audit/README.md)；正常/失败详情通过，Docker完整链路因题目镜像缺Ready模板未通过，无活动容器残留 |
 
-[PR #52](https://github.com/Y3X1L2/newGZCTF/pull/52) 将生产版 Web 源码迁回 [ClientApp](../src/GZCTF/ClientApp)。本分支[默认打包](operations/vnext-maintenance-window-rollout.md#新版-web-随主站发布)直接构建仓内前端，独立 Web 仓库保留实验用途。
+[PR #52](https://github.com/Y3X1L2/newGZCTF/pull/52) 将生产版 Web 源码迁回 [ClientApp](../src/GZCTF/ClientApp)。本分支[默认打包](operations/vnext-maintenance-window-rollout.md#新版-web-随主站发布)直接构建仓内前端，独立 Web 仓库保留实验用途。见[迁移与页面对照](records/2026-12-19-web-client-return.md)。
 
 ## 未解决事项
 
