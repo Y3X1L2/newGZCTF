@@ -10,7 +10,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
 if ($sourceCommit -notmatch '^[0-9a-f]{40}$') { throw "Build from a Git checkout." }
 if (!$ReleaseId) { $ReleaseId = $sourceCommit }
-$releaseRoot = Join-Path $repoRoot (Join-Path $OutputRoot $ReleaseId)
+$releaseRoot = [IO.Path]::GetFullPath((Join-Path $OutputRoot $ReleaseId), $repoRoot)
 $publishRoot = Join-Path $releaseRoot "publish"
 $archivePath = Join-Path $releaseRoot "$ReleaseId.tar.gz"
 $manifestPath = Join-Path $releaseRoot "release-manifest.json"
@@ -72,7 +72,7 @@ foreach ($relative in $required) {
 }
 
 $files = Get-ChildItem $publishRoot -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
-    $relative = $_.FullName.Substring($publishRoot.Length).TrimStart('\', '/').Replace('\', '/')
+    $relative = [IO.Path]::GetRelativePath($publishRoot, $_.FullName).Replace('\', '/')
     [ordered]@{
         path = $relative
         size = $_.Length
