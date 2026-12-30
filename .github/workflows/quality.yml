@@ -74,6 +74,9 @@ jobs:
       - name: Verify Agent guest network recovery
         run: python3 -m unittest discover -s scripts/deployment -p test_restore_agent_guest_network.py -v
 
+      - name: Verify WireGuard client recovery
+        run: python3 -m unittest discover -s scripts/gateway -p test_recover_wireguard.py -v
+
       - name: Run backend unit tests
         timeout-minutes: 10
         run: >-

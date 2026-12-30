@@ -163,3 +163,35 @@ sudo systemctl stop gzctf-port-map-sync.service
 ```
 
 恢复升级前 Nginx 配置并执行 `nginx -t && nginx -s reload`。旧同步器不支持 ACK，因此回滚应用版本时必须同时恢复升级前数据库；禁止在新数据库上运行旧应用并依赖固定等待时间。
+
+## 9. WireGuard 断线自动恢复
+
+适用于通过 `wg-quick@wg-gzctf` 主动连接公网网关的 Linux 客户端。要求隧道内网关为 `10.250.0.1`，仅一个对端，持续保活 1 到 60 秒，配置不指定监听端口。公网网关使用固定端口，多对端网关、经主站转发的节点和其他隧道不安装此定时器。
+
+[恢复脚本](../../scripts/gateway/recover_wireguard.py)在定时器启动 30 秒后首次检查，每轮完成约 60 秒后再检查。握手不足 210 秒时不发探测。握手过期或从未成功时，绑定隧道向网关发送三次 ping。连续两轮无回复且握手仍未恢复，才执行 `wg set wg-gzctf listen-port 0`，随后检查连通性和握手。端口轮换间隔至少 5 分钟，计时状态位于 `/run/gzctf-wg-recovery`。客户端继续使用原有密钥、路由和远端地址。健康时无需重启任何服务。
+
+### 首次安装和检查
+
+从已核验提交的 `scripts/gateway` 目录将下列三个文件传到目标机的受控临时目录。设置环境变量 `revision` 为已核验的提交 SHA，在该目录执行以下命令。已有部署先保留原版本，逐台更新、验证。
+
+```bash
+base=/usr/local/libexec/gzctf
+release="$base/wg-recovery-${revision:?set the verified Git revision}"
+sudo install -d -m 0755 "$release"
+sudo install -m 0644 recover_wireguard.py "$release/"
+sudo ln -s "$release" "$base/wg-recovery.new"
+sudo mv -T "$base/wg-recovery.new" "$base/wg-recovery"
+sudo install -m 0644 gzctf-wg-recovery.{service,timer} /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/gzctf-wg-recovery.{service,timer}
+sudo systemctl daemon-reload
+sudo systemctl start gzctf-wg-recovery.service
+sudo systemctl enable --now gzctf-wg-recovery.timer
+systemctl list-timers gzctf-wg-recovery.timer
+sudo journalctl -u gzctf-wg-recovery.service --since '15 minutes ago'
+sudo wg show wg-gzctf latest-handshakes | awk '{print systime()-$2}'
+ping -I wg-gzctf -c 3 10.250.0.1
+```
+
+服务执行后回到 inactive 属于正常现象。确认定时器保持 active，检查服务 Result，回到公网网关核对端口同步、主站 API 和各节点连通性。若轮换后仍失败，先核查 WAN、路由和对端状态。此机制不能修复运营商断网或配置错误，不会拉起已停止的接口，也不会代替网关 ACK。
+
+回退时执行 `sudo systemctl disable --now gzctf-wg-recovery.timer`，等当前检查结束，移除本次安装的两个单元和脚本软链接或恢复备份，再执行 `sudo systemctl daemon-reload`。无需停用 WireGuard 或还原已失效的旧临时端口。

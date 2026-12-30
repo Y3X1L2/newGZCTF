@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the GZCTF client tunnel every minute
+
+[Timer]
+OnActiveSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

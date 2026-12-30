@@ -8,7 +8,7 @@
 | 安装节点、核对Docker/KVM与存储 | [WorkerNode部署](node-deployment.md) |
 | 安装镜像Registry | [Registry部署](registry-deployment.md) |
 | Windows镜像与远程访问 | [简明步骤](windows-vm-quick-deployment-guide.md)、[完整参考](windows-vm-deployment-guide.md) |
-| 动态公网入口与ACK | [入口映射](public-gateway-port-map-ack.md) |
+| 动态公网入口、ACK 与 WireGuard 断线恢复 | [入口映射](public-gateway-port-map-ack.md) |
 | 调度失败与实例恢复 | [运行恢复](runtime-scheduling-and-recovery.md) |
 | 数据库、Redis与审计 | [数据库治理](database-governance-operations.md)、[Redis恢复](redis-deployment-and-recovery.md)、[审计恢复](observability-audit-recovery.md) |
 | Agent来宾网桥恢复 | [恢复步骤](agent-guest-network-recovery.md) |
