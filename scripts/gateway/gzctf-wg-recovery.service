@@ -1,0 +1,20 @@
+[Unit]
+Description=Check the GZCTF outbound WireGuard tunnel
+After=wg-quick@wg-gzctf.service
+ConditionPathExists=/sys/class/net/wg-gzctf
+ConditionPathExists=/etc/wireguard/wg-gzctf.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/gzctf/wg-recovery/recover_wireguard.py
+RuntimeDirectory=gzctf-wg-recovery
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=50s
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
